@@ -1,60 +1,36 @@
 <!doctype html>
-<html lang="ko">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>송연우의 저장소</title>
+<html lang="ko"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>송연우의 저장소</title>
 <style>
-:root{color-scheme:dark}*{box-sizing:border-box}
-body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 50% 0%,#203d68 0,transparent 48%),linear-gradient(145deg,#07111f,#101a31 65%,#08101d);color:#f4f8ff;font-family:system-ui,-apple-system,Segoe UI,sans-serif}
-main{width:min(1050px,calc(100% - 32px));margin:auto;padding:58px 0 42px}
-.hero{text-align:center;padding:28px 12px 38px}
-.mark{display:inline-block;padding:8px 14px;border:1px solid #416080;border-radius:999px;color:#a8d8ff;font-size:12px;letter-spacing:2px}
-h1{font-size:clamp(34px,7vw,66px);letter-spacing:-2px;margin:18px 0 8px;background:linear-gradient(90deg,#8feaff,#b4ffd9,#d2c4ff);-webkit-background-clip:text;background-clip:text;color:transparent}
-.sub{color:#b6c7dc;font-size:16px;margin:0}
-.welcome{min-height:68vh;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px}
-.welcome .symbol{font-size:clamp(64px,12vw,104px);filter:drop-shadow(0 8px 25px #64dfff55);margin-bottom:10px}
-.welcome h1{margin:10px 0;font-size:clamp(38px,8vw,72px)}
-.welcome p{color:#b6c7dc;font-size:16px;margin:8px 0 28px}
-.enter{border:0;border-radius:14px;padding:15px 36px;background:linear-gradient(90deg,#7ee6ff,#a8ffd2);color:#071b28;font-size:17px;font-weight:900;cursor:pointer;box-shadow:0 8px 30px #70e7ff33}
-.enter:hover{transform:translateY(-2px);filter:brightness(1.06)}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(circle at 50% 30%,#fff 0,#fff 55%,#f4f7fb 100%);color:#172338;font-family:system-ui,-apple-system,Segoe UI,sans-serif}
+main{width:min(1050px,calc(100% - 32px));margin:auto;padding:28px 0 42px}
+.welcome{min-height:calc(100vh - 70px);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;background:#fff}
+.welcome .symbol{font-size:clamp(64px,12vw,104px);margin-bottom:12px}
+.mark{display:inline-block;padding:8px 14px;border:1px solid #d7e0ec;border-radius:999px;color:#53708e;font-size:12px;letter-spacing:2px}
+h1{font-size:clamp(36px,7vw,66px);letter-spacing:-2px;margin:18px 0 8px;color:#203c60}
+.welcome p{color:#66778d;font-size:16px;margin:8px 0 28px}
+.enter{border:0;border-radius:14px;padding:15px 36px;background:#244f83;color:white;font-size:17px;font-weight:900;cursor:pointer;box-shadow:0 8px 24px #244f8322}
+.enter:hover{background:#173d6d;transform:translateY(-2px)}
 #gamePage{display:none;animation:appear .45s ease}
 @keyframes appear{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
-.section-title{font-size:21px;margin:12px 0 18px}
-.games{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
-.game{display:flex;flex-direction:column;min-height:270px;padding:23px;border:1px solid #34516f;border-radius:22px;background:linear-gradient(145deg,#142944dd,#0c192beF);box-shadow:0 18px 50px #0004;transition:.2s}
-.game:hover{transform:translateY(-4px);border-color:#8adfff}
-.art{height:116px;border-radius:15px;display:grid;place-items:center;font-size:66px;margin-bottom:18px;background:radial-gradient(circle at 50% 35%,#3c7298,#152c4b 68%,#0d1a2c)}
-.game:nth-child(2) .art{background:radial-gradient(circle at 50% 35%,#654c9b,#28264d 68%,#11182d)}
-h2{margin:0 0 7px;font-size:23px}.desc{margin:0;color:#b8c8da;line-height:1.6;font-size:14px}
-a.play{margin-top:auto;display:block;text-align:center;text-decoration:none;background:linear-gradient(90deg,#7ee6ff,#a8ffd2);color:#071b28;font-weight:900;padding:13px;border-radius:12px;margin-top:20px}
-footer{text-align:center;color:#71869f;font-size:12px;margin-top:34px}
-@media(max-width:650px){main{padding-top:28px}.games{grid-template-columns:1fr}.game{min-height:250px}}
-</style>
-</head>
-<body><main>
-<section class="welcome" id="welcome">
-<div class="symbol">🎮</div>
-<span class="mark">WELCOME TO MY GAME WORLD</span>
-<h1>송연우의 저장소</h1>
-<p>나만의 게임 공간에 오신 것을 환영합니다.</p>
-<button class="enter" id="enterButton" type="button">입장하기 →</button>
-</section>
-<section id="gamePage">
-<section class="hero"><span class="mark">PERSONAL GAME LIBRARY</span><h1>🎮 송연우의 저장소</h1><p class="sub">플레이하고 싶은 게임을 선택하세요!</p></section>
-<h2 class="section-title">게임 선택</h2>
-<section class="games">
+.hero{text-align:center;padding:28px 12px 32px}.hero h1{margin:14px 0 8px}.sub{color:#64758b;font-size:16px;margin:0}
+.section-title{font-size:21px;margin:12px 0 18px;color:#20334d}
+.games{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:16px}
+.game{display:flex;flex-direction:column;min-height:285px;padding:20px;border:1px solid #dce5ef;border-radius:20px;background:white;box-shadow:0 12px 35px #142b4510;transition:.2s}
+.game:hover{transform:translateY(-4px);border-color:#8bb7e6}
+.art{height:108px;border-radius:14px;display:grid;place-items:center;font-size:62px;margin-bottom:16px;background:#e8f4fb}
+.game:nth-child(2) .art{background:#f0eaff}.game:nth-child(3) .art{background:#e8f6e9}
+h2{margin:0 0 7px;font-size:21px;color:#20334d}.desc{margin:0;color:#65758a;line-height:1.6;font-size:14px}
+a.play{display:block;text-align:center;text-decoration:none;background:#244f83;color:white;font-weight:800;padding:12px;border-radius:11px;margin-top:auto}
+.game:nth-child(3) a.play{background:#23804b}
+footer{text-align:center;color:#8492a3;font-size:12px;margin-top:30px}
+@media(max-width:760px){.games{grid-template-columns:1fr 1fr}}@media(max-width:520px){.games{grid-template-columns:1fr}main{padding-top:12px}}
+</style></head><body><main>
+<section class="welcome" id="welcome"><div class="symbol">🎮</div><span class="mark">WELCOME TO MY GAME WORLD</span><h1>송연우의 저장소</h1><p>나만의 게임 공간에 오신 것을 환영합니다.</p><button class="enter" id="enterButton" type="button">입장하기 →</button></section>
+<section id="gamePage"><section class="hero"><span class="mark">PERSONAL GAME LIBRARY</span><h1>🎮 송연우의 저장소</h1><p class="sub">플레이하고 싶은 게임을 선택하세요!</p></section>
+<h2 class="section-title">게임 선택</h2><section class="games">
 <article class="game"><div class="art">⚽</div><h2>REAL FOOTBALL</h2><p class="desc">프랑스와 아르헨티나의 축구 대결! 직접 선수를 움직이고 패스와 슛으로 골을 넣어 보세요.</p><a class="play" href="/football.html">축구 게임 플레이 →</a></article>
 <article class="game"><div class="art">✦</div><h2>NEON DEFENDER</h2><p class="desc">30초 동안 네온 표적을 맞혀 최고 점수에 도전하는 아케이드 게임입니다.</p><a class="play" href="/neon-defender.html">게임 플레이 →</a></article>
-</section>
-</section>
-<footer>© 송연우의 저장소 · 즐거운 게임 시간!</footer>
-</main>
-<script>
-document.getElementById('enterButton').addEventListener('click',function(){
- document.getElementById('welcome').style.display='none';
- document.getElementById('gamePage').style.display='block';
- window.scrollTo({top:0,behavior:'smooth'});
-});
-</script>
+<article class="game"><div class="art">🌱</div><h2>SDGs GREEN CITY</h2><p class="desc">지속가능발전목표를 주제로 한 퀴즈 챌린지! 지구를 위한 선택으로 도시 점수를 높여 보세요.</p><a class="play" href="/sdgs.html">SDGs 게임 플레이 →</a></article>
+</section></section><footer>© 송연우의 저장소 · 즐거운 게임 시간!</footer></main>
+<script>document.getElementById('enterButton').addEventListener('click',function(){document.getElementById('welcome').style.display='none';document.getElementById('gamePage').style.display='block';window.scrollTo({top:0,behavior:'smooth'});});</script>
 </body></html>
