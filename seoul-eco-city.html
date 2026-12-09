@@ -16,6 +16,9 @@
 <body>
 <div id="cover"><div id="card"><h1>SEOUL ECO CITY</h1><b>SDGs 7 · 11 · 13 | 지속가능한 서울 만들기</b><p>서울 도심을 직접 탐험하며 매연 시설과 쓰레기를 정화하고, 태양광 패널과 가로수를 설치하세요.<br><b>12개 미션을 완료해 지속가능성 지수 100%에 도전하세요!</b></p><p>이동 <b>W A S D</b> · 점프 <b>SPACE</b> · 상호작용 <b>E</b><br>마우스로 시점을 돌리세요. 건물과 시설은 통과할 수 없습니다.</p><button id="start">도시 입장하기</button><p style="font-size:12px;color:#9db7bd">Three.js CDN 사용 · 인터넷 연결 필요</p></div></div>
 <div id="hud"><div class="top"><div class="pill" id="clock">08:00</div><div class="pill green" id="score">🌱 지속가능성 0%</div><div class="pill" id="count">완료 0 / 12</div></div><div id="mission"><b class="green">SEOUL ECO MISSION</b><br>SDG 7 깨끗한 에너지 · SDG 11 지속가능한 도시 · SDG 13 기후 행동<div id="barbg"><div id="bar"></div></div><div id="tasks">정화 0/4 · 태양광 0/4 · 나무 0/4</div></div><div id="cross"></div><div id="hint">WASD 이동 · SPACE 점프 · 가까이 다가가 E 키</div><div id="toast"></div></div>
+<script type="importmap">
+{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}
+</script>
 <script type="module">
 import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
 import {PointerLockControls} from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/controls/PointerLockControls.js';
