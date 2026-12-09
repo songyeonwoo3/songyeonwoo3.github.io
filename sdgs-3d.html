@@ -1,0 +1,145 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>2050: GREEN REBIRTH</title>
+<style>
+*{box-sizing:border-box}body{margin:0;overflow:hidden;background:#111;color:#fff;font-family:system-ui,sans-serif}
+#hud{position:fixed;z-index:3;top:14px;left:14px;right:14px;display:flex;justify-content:space-between;gap:10px;pointer-events:none}
+.panel{background:#101b1ddd;border:1px solid #ffffff35;border-radius:12px;padding:11px 15px;backdrop-filter:blur(9px);min-width:130px}
+small{color:#b9ccc5;letter-spacing:1px}.num{font-size:23px;font-weight:850;margin-top:3px}
+#bar{height:6px;background:#40504a;border-radius:9px;margin-top:7px;overflow:hidden}#fill{height:100%;width:0;background:#72dfa0;transition:width .3s}
+#cross{position:fixed;z-index:3;left:50%;top:50%;transform:translate(-50%,-50%);font-size:25px;text-shadow:0 1px 5px #000;pointer-events:none}
+#hint,#toast{position:fixed;z-index:4;left:50%;transform:translateX(-50%);background:#101b1de8;border:1px solid #ffffff40;border-radius:10px;padding:11px 17px;pointer-events:none}
+#hint{bottom:13%;display:none}#toast{bottom:5%;opacity:0;transition:opacity .2s}
+#goals{position:fixed;z-index:3;bottom:14px;left:14px;background:#101b1ddd;border:1px solid #ffffff35;border-radius:10px;padding:10px 13px;font-size:12px;line-height:1.8;pointer-events:none}
+#cover,#finish{position:fixed;inset:0;z-index:10;display:flex;align-items:center;justify-content:center;text-align:center;padding:22px;background:linear-gradient(#101719df,#101719f5)}
+#finish{display:none}#cover .inner,#finish .inner{max-width:580px}
+h1{font-size:clamp(38px,7vw,66px);line-height:1;margin:0 0 16px;color:#a6e9b8}
+p{line-height:1.8;color:#d1ded8}button{border:0;border-radius:10px;background:#70d99a;color:#10251a;font-weight:900;font-size:16px;padding:14px 28px;cursor:pointer}
+@media(max-width:600px){#hud{top:7px;left:7px;right:7px}.panel{padding:8px;min-width:0}.num{font-size:17px}small{font-size:9px}#goals{left:7px;bottom:7px;font-size:10px}}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}</script>
+</head>
+<body>
+<div id="hud">
+ <div class="panel"><small>ENVIRONMENT INDEX</small><div class="num"><span id="score">0</span>%</div><div id="bar"><div id="fill"></div></div></div>
+ <div class="panel"><small>TIME LEFT</small><div class="num" id="time">05:00</div></div>
+ <div class="panel"><small>RESTORED</small><div class="num" id="count">0 / 10</div></div>
+</div>
+<div id="cross">+</div><div id="hint">E 키를 눌러 복원하기</div><div id="toast"></div>
+<div id="goals"><b>MISSION OBJECTIVES</b><br><span id="g13">○ SDG 13 · 기후 행동</span><br><span id="g15">○ SDG 15 · 육상 생태계</span><br>WASD 이동 · SPACE 점프 · E 복원</div>
+<div id="cover"><div class="inner"><h1>2050<br>GREEN REBIRTH</h1><p>환경 재난으로 황폐해진 미래 도시를 복원하세요.<br>마우스: 시점 회전 · WASD: 이동 · SPACE: 점프 · E: 정화/식재<br>오염 시설을 정화하고 나무를 심어 환경 지수 100%에 도전하세요.</p><button id="start">도시 복원 시작</button></div></div>
+<div id="finish"><div class="inner"><h1 id="result">CITY RESTORED</h1><div class="num" id="final"></div><p id="detail"></p><button onclick="location.reload()">다시 도전하기</button></div></div>
+<script type="module">
+import * as THREE from 'three';
+import {PointerLockControls} from 'three/addons/controls/PointerLockControls.js';
+
+const scene=new THREE.Scene();
+scene.background=new THREE.Color(0x62696a);
+scene.fog=new THREE.FogExp2(0x62696a,.026);
+const camera=new THREE.PerspectiveCamera(75,innerWidth/innerHeight,.1,250);
+camera.position.set(0,1.7,13);
+const renderer=new THREE.WebGLRenderer({antialias:true});
+renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;
+document.body.appendChild(renderer.domElement);
+const controls=new PointerLockControls(camera,renderer.domElement);scene.add(controls.getObject());
+scene.add(new THREE.HemisphereLight(0x9aabad,0x28251f,1));
+const sun=new THREE.DirectionalLight(0xc1b4a2,1.25);sun.position.set(-30,45,25);sun.castShadow=true;
+sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=-65;sun.shadow.camera.right=65;sun.shadow.camera.top=65;sun.shadow.camera.bottom=-65;scene.add(sun);
+const mat=(color,roughness=1,metalness=0)=>new THREE.MeshStandardMaterial({color,roughness,metalness});
+const ground=mat(0x766d5c),road=mat(0x343a3b),metal=mat(0x354144,.55,.65),glass=mat(0x435a60,.28,.4),leaf=mat(0x3e8c4e);
+function mesh(geo,material,x,y,z,shadow=true){const o=new THREE.Mesh(geo,material);o.position.set(x,y,z);o.castShadow=shadow;o.receiveShadow=true;scene.add(o);return o}
+mesh(new THREE.BoxGeometry(120,.5,120),ground,0,-.35,0);
+mesh(new THREE.BoxGeometry(15,.12,120),road,0,-.06,0);mesh(new THREE.BoxGeometry(120,.12,15),road,0,-.06,0);
+const lineMat=mat(0xb4a77c);for(let z=-55;z<60;z+=9)mesh(new THREE.BoxGeometry(.16,.025,4),lineMat,0,.015,z,false);
+// Weathered urban blocks and window bands
+for(let x=-45;x<=45;x+=15)for(let z=-45;z<=45;z+=15){
+ if(Math.abs(x)<12&&Math.abs(z)<12)continue;
+ const h=8+Math.random()*18,w=7+Math.random()*3;
+ const building=mesh(new THREE.BoxGeometry(w,h,w),mat(new THREE.Color().setHSL(.48,.045,.16+Math.random()*.13),.92,.18),x,h/2,z);
+ for(let y=2;y<h-1;y+=3)for(let dx=-2;dx<=2;dx+=2)mesh(new THREE.BoxGeometry(.85,1.1,.07),glass,x+dx,y,z+w/2+.05,false);
+}
+// Rubble details
+for(let i=0;i<38;i++){const x=(Math.random()-.5)*90,z=(Math.random()-.5)*90;if(Math.abs(x)<9||Math.abs(z)<9)continue;const r=mesh(new THREE.DodecahedronGeometry(.3+Math.random()*.7),mat(0x625d52),x,.25,z);r.rotation.set(Math.random(),Math.random(),Math.random());}
+// Ten restoration targets: two emission units, three waste piles, five planting plots
+const targets=[];
+function target(type,x,z){
+ const group=new THREE.Group();group.position.set(x,0,z);scene.add(group);
+ if(type==='smoke'){
+  const base=new THREE.Mesh(new THREE.CylinderGeometry(1,1.2,2,12),metal);base.position.y=1;group.add(base);
+  const pipe=new THREE.Mesh(new THREE.CylinderGeometry(.48,.62,5,12),mat(0x875d43,.8,.35));pipe.position.y=4;group.add(pipe);
+  const rim=new THREE.Mesh(new THREE.TorusGeometry(.5,.12,8,16),metal);rim.rotation.x=Math.PI/2;rim.position.y=6.5;group.add(rim);
+  const cloud=new THREE.Mesh(new THREE.SphereGeometry(1.3,12,10),new THREE.MeshStandardMaterial({color:0x505756,transparent:true,opacity:.5}));cloud.position.y=8;group.add(cloud);
+ }else if(type==='waste'){
+  for(let i=0;i<5;i++){const item=new THREE.Mesh(new THREE.BoxGeometry(1.1,.75,.9),mat([0x986342,0x69736d,0x9b9278][i%3]));item.position.set((Math.random()-.5)*2,.45,(Math.random()-.5)*2);item.rotation.y=Math.random();group.add(item);}
+ }else{
+  const pad=new THREE.Mesh(new THREE.CylinderGeometry(.85,.85,.16,20),mat(0x9a824a));pad.position.y=.08;group.add(pad);
+  const sign=new THREE.Mesh(new THREE.BoxGeometry(1.25,.8,.12),mat(0x46734b));sign.position.y=1;group.add(sign);
+ }
+ targets.push({type,group,done:false});
+}
+target('smoke',-10,-9);target('smoke',12,-23);
+target('waste',-13,13);target('waste',15,17);target('waste',-24,-2);
+target('tree',-5,-20);target('tree',23,-8);target('tree',-23,22);target('tree',8,28);target('tree',28,25);
+// Suspended dust particles
+const n=1000,pos=new Float32Array(n*3);for(let i=0;i<n;i++){pos[i*3]=(Math.random()-.5)*100;pos[i*3+1]=Math.random()*18;pos[i*3+2]=(Math.random()-.5)*100;}
+const dustGeo=new THREE.BufferGeometry();dustGeo.setAttribute('position',new THREE.BufferAttribute(pos,3));
+const dust=new THREE.Points(dustGeo,new THREE.PointsMaterial({color:0xc1b39b,size:.12,transparent:true,opacity:.55,depthWrite:false}));scene.add(dust);
+const ray=new THREE.Raycaster(),center=new THREE.Vector2(0,0),clock=new THREE.Clock(),keys={};
+let score=0,time=300,started=false,ended=false,vy=0,grounded=true,near=null;
+const $=id=>document.getElementById(id);
+function toast(s){$('toast').textContent=s;$('toast').style.opacity=1;clearTimeout(toast.t);toast.t=setTimeout(()=>$('toast').style.opacity=0,2200);}
+function updateWorld(){
+ const p=score/100;scene.fog.density=.026*(1-p)+.0015;
+ const c=new THREE.Color(0x62696a).lerp(new THREE.Color(0x9dc7d5),p);scene.fog.color.copy(c);scene.background.copy(c);
+ sun.intensity=1.25+2*p;sun.color.setRGB(1,.72+.25*p,.55+.4*p);
+ dust.material.opacity=.55*(1-p);
+ $('score').textContent=score;$('fill').style.width=score+'%';
+ $('count').textContent=targets.filter(t=>t.done).length+' / 10';
+ $('g13').textContent=(targets.filter(t=>t.done&&t.type==='smoke').length===2?'✓':'○')+' SDG 13 · 기후 행동';
+ $('g15').textContent=(targets.filter(t=>t.done&&t.type==='tree').length===5?'✓':'○')+' SDG 15 · 육상 생태계';
+}
+function restore(){
+ if(!started||ended)return;
+ ray.setFromCamera(center,camera);
+ const meshes=[];for(const t of targets)if(!t.done)t.group.traverse(o=>{if(o.isMesh){o.userData.target=t;meshes.push(o);}});
+ const hit=ray.intersectObjects(meshes,false)[0];
+ let t=hit?.object.userData.target;
+ if(!t)t=targets.find(o=>!o.done&&Math.hypot(camera.position.x-o.group.position.x,camera.position.z-o.group.position.z)<4.5);
+ if(!t){toast('복원 구역 가까이에서 바라보거나 접근하세요.');return;}
+ if(Math.hypot(camera.position.x-t.group.position.x,camera.position.z-t.group.position.z)>6){toast('조금 더 가까이 다가가세요.');return;}
+ t.done=true;score=Math.min(100,score+10);
+ if(t.type==='tree'){
+  t.group.clear();
+  const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.18,.28,2.3,8),mat(0x76513a));trunk.position.y=1.15;trunk.castShadow=true;t.group.add(trunk);
+  const crown=new THREE.Mesh(new THREE.SphereGeometry(1.5,16,12),leaf);crown.position.y=3;crown.scale.set(1,1.2,1);crown.castShadow=true;t.group.add(crown);
+  toast('🌳 나무를 심었습니다! 생태계가 회복됩니다.');
+ }else{t.group.visible=false;toast(t.type==='smoke'?'☀️ 매연 배출 시설을 정화했습니다!':'♻️ 폐기물을 정리했습니다!');}
+ updateWorld();if(score===100)finish(true);
+}
+function finish(win){ended=true;controls.unlock();$('finish').style.display='flex';$('result').textContent=win?'CITY RESTORED':'TIME OVER';$('final').textContent='환경 복원 지수 '+score+'%';$('detail').textContent=win?'도시의 환경을 완전히 복원했습니다. SDGs 13번과 15번 목표 달성!':'시간이 끝났습니다. 다시 도전해 도시를 복원해 보세요.';}
+$('start').addEventListener('click',()=>controls.lock());
+controls.addEventListener('lock',()=>{$('cover').style.display='none';started=true;});
+controls.addEventListener('unlock',()=>{if(started&&!ended){$('cover').style.display='flex';$('cover').querySelector('h1').textContent='PAUSED';$('cover').querySelector('p').textContent='클릭하면 게임을 계속합니다.';}});
+addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='KeyE')restore();if(e.code==='Space'&&grounded&&started&&!ended){vy=7;grounded=false;}});
+addEventListener('keyup',e=>keys[e.code]=false);
+function animate(){
+ requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.04);
+ if(started&&!ended){
+  time-=dt;if(time<=0){time=0;finish(false);}
+  $('time').textContent=String(Math.floor(time/60)).padStart(2,'0')+':'+String(Math.floor(time%60)).padStart(2,'0');
+  const speed=8*dt;if(keys.KeyW)controls.moveForward(speed);if(keys.KeyS)controls.moveForward(-speed);if(keys.KeyA)controls.moveRight(-speed);if(keys.KeyD)controls.moveRight(speed);
+  vy-=18*dt;camera.position.y+=vy*dt;if(camera.position.y<1.7){camera.position.y=1.7;vy=0;grounded=true;}
+  camera.position.x=THREE.MathUtils.clamp(camera.position.x,-55,55);camera.position.z=THREE.MathUtils.clamp(camera.position.z,-55,55);
+  near=targets.find(t=>!t.done&&Math.hypot(camera.position.x-t.group.position.x,camera.position.z-t.group.position.z)<5);
+  $('hint').style.display=near?'block':'none';
+ }
+ dust.rotation.y+=dt*.012;renderer.render(scene,camera);
+}
+animate();
+addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);});
+updateWorld();
+</script></body></html>
