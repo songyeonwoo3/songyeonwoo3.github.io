@@ -20,19 +20,19 @@
 </head>
 <body>
 <div id="hud">
-<button id="sound">🔇 소리 켜기</button>
+<button id="sound">🔇 소리 켜기</button><button id="viewToggle" style="position:absolute;top:12px;left:130px;pointer-events:auto;border:1px solid #ffffff55;border-radius:12px;background:#101b27dd;color:#fff;padding:10px 14px;font-weight:bold">시점: 1인칭</button>
 <div id="stats"><div class="pill" id="clock">08:00</div><div class="pill" id="traffic">차량 로딩 중</div><div class="pill" id="trashHud">🗑️ 0/10</div><div class="pill" id="treeHud">🌳 0/6</div><div class="pill" id="score">🌱 0%</div></div>
-<div id="mission"><b style="color:#a5ffbd">SEOUL ECO CITY · SDGs 11·13·15</b><br>도시를 깨끗하게 만들고 녹지를 늘려 보세요.<div id="barbg"><div id="bar"></div></div><div id="tasks">쓰레기 수거 0/10 · 나무 심기 0/6</div><div id="assetStatus">고화질 3D 에셋 확인 중…</div></div>
+<div id="mission"><b style="color:#a5ffbd">SEOUL ECO CITY · SDGs 11·13·15</b><br>넓어진 대로와 지하차도·지하철을 둘러보고 도시를 깨끗하게 만들어 보세요.<div id="barbg"><div id="bar"></div></div><div id="tasks">쓰레기 수거 0/10 · 나무 심기 0/6</div><div id="assetStatus">고화질 3D 에셋 확인 중…</div></div>
 <div id="cross"></div><div id="hint">화면 클릭 후 마우스 시점 조작 · WASD 이동 · SPACE 점프 · E 상호작용</div><div id="toast"></div>
 </div>
 <script type="module">
 import * as THREE from 'three';
 import {PointerLockControls} from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/controls/PointerLockControls.js';
+import {OrbitControls} from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/controls/OrbitControls.js';
 import {GLTFLoader} from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/GLTFLoader.js';
 import {DRACOLoader} from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/DRACOLoader.js';
 import {RGBELoader} from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/RGBELoader.js';
 import {RoomEnvironment} from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/environments/RoomEnvironment.js';
-import {clone as skeletonClone} from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/utils/SkeletonUtils.js';
 import {EffectComposer} from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/postprocessing/EffectComposer.js';
 import {RenderPass} from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/postprocessing/RenderPass.js';
 import {UnrealBloomPass} from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/postprocessing/UnrealBloomPass.js';
@@ -41,7 +41,7 @@ import {OutputPass} from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/js
 const $=id=>document.getElementById(id);
 function toast(msg){const el=$('toast');el.textContent=msg;el.style.opacity=1;clearTimeout(toast.t);toast.t=setTimeout(()=>el.style.opacity=0,2300)}
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x9bb8c7);scene.fog=new THREE.FogExp2(0x9bb8c7,.0029);
-const camera=new THREE.PerspectiveCamera(72,innerWidth/innerHeight,.1,800);camera.position.set(0,1.7,96);
+const camera=new THREE.PerspectiveCamera(72,innerWidth/innerHeight,.1,800);camera.position.set(0,1.68,96);
 const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
 renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;
@@ -81,11 +81,19 @@ const brickMat=new THREE.MeshStandardMaterial({map:brick,roughness:.88});
 const darkMat=new THREE.MeshStandardMaterial({color:0x26343b,roughness:.55,metalness:.45});
 function plane(w,d,mat,x,y,z){const m=new THREE.Mesh(new THREE.PlaneGeometry(w,d),mat);m.rotation.x=-Math.PI/2;m.position.set(x,y,z);m.receiveShadow=true;scene.add(m);return m}
 function box(w,h,d,mat,x,y,z){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;scene.add(m);return m}
-plane(210,260,new THREE.MeshStandardMaterial({color:0x4d6054,roughness:1}),0,-.3,0);plane(24,250,asphaltMat,0,0,0);
-for(let z=-120;z<125;z+=9)box(.13,.025,4.2,new THREE.MeshBasicMaterial({color:0xe6d7a0}),0,.025,z);
-for(const side of [-1,1]){plane(8,250,pavementMat,side*16,.015,0);box(.2,.3,250,concreteMat,side*12,.15,0)}
+plane(210,260,new THREE.MeshStandardMaterial({color:0x4d6054,roughness:1}),0,-.3,0);plane(42,250,asphaltMat,0,0,0);
+const lanePaint=new THREE.MeshBasicMaterial({color:0xf2e8c7});
+for(let z=-120;z<125;z+=8)for(const x of [-10,-5,5,10])box(.14,.025,3.8,lanePaint,x,.025,z);
+for(let z=-120;z<125;z+=12){box(.32,.42,2.2,new THREE.MeshStandardMaterial({color:0xd9d9d1}),0,.21,z)}
+for(const side of [-1,1]){plane(7,250,pavementMat,side*25,.015,0);box(.2,.3,250,concreteMat,side*21.5,.15,0)}
+// Wide 8-lane boulevard: four lanes per direction plus a raised planted median.
+for(const side of [-1,1])for(let lane=0;lane<4;lane++){const x=side*(2.7+lane*4.1);for(let z=-120;z<125;z+=9)box(.11,.018,4.2,new THREE.MeshBasicMaterial({color:0xe8dfbd}),x,.035,z)}
+for(let z=-118;z<120;z+=14){box(1.3,.12,1.8,new THREE.MeshStandardMaterial({color:0x65715d}),0,.12,z)}
+// Crosswalks at two pedestrian crossings.
+for(const zc of [-72,48])for(let stripe=-7;stripe<=7;stripe++){box(34,.035,.72,new THREE.MeshBasicMaterial({color:0xf4f3e9}),0,.045,zc+stripe*1.15)}
+
 // Textured multi-storey streetscape: facade materials, inset window bands and varied rooflines.
-function building(side,z,index){const x=side*(31+Math.random()*8),w=12+Math.random()*5,h=24+Math.random()*45,d=18+Math.random()*10;
+function building(side,z,index){const x=side*(42+Math.random()*8),w=12+Math.random()*5,h=24+Math.random()*45,d=18+Math.random()*10;
  const wallMat=index%3===0?brickMat:index%3===1?concreteMat:new THREE.MeshStandardMaterial({map:facade,roughness:.38,metalness:.12});
  const mass=box(w,h,d,wallMat,x,h/2,z);mass.castShadow=true;
  // Separate glass curtain-wall face gives the street a reflective, layered facade.
@@ -97,11 +105,11 @@ function building(side,z,index){const x=side*(31+Math.random()*8),w=12+Math.rand
 for(const side of [-1,1])for(let i=0;i<9;i++)building(side,-112+i*28,i+(side>0?1:0));
 const shopSign=textureCanvas((g,w,h)=>{g.fillStyle='#132b3b';g.fillRect(0,0,w,h);g.fillStyle='#f4d28a';g.font='bold 58px sans-serif';g.textAlign='center';g.fillText('SEOUL STREET',w/2,95);g.fillStyle='#d9edf2';g.font='24px sans-serif';g.fillText('CAFE · MARKET · LOCAL',w/2,145)},512,180);
 const signMat=new THREE.MeshStandardMaterial({map:shopSign,emissiveMap:shopSign,emissive:0xffffff,emissiveIntensity:.45});
-for(const side of [-1,1])for(let i=0;i<6;i++){const z=-85+i*31,x=side*24;box(9,2.2,.18,signMat,x,4,z-8.8)}
+for(const side of [-1,1])for(let i=0;i<6;i++){const z=-85+i*31,x=side*31;box(9,2.2,.18,signMat,x,4,z-8.8)}
 // Street trees and lamps use detailed foliage clusters and physically based bark.
 const bark=new THREE.MeshStandardMaterial({color:0x59412e,roughness:1}),leafMats=[0x315f3d,0x477b49,0x638d50].map(c=>new THREE.MeshStandardMaterial({color:c,roughness:1}));
-for(let z=-108;z<=108;z+=15)for(const side of [-1,1]){const x=side*19;const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.13,.22,2.8,10),bark);trunk.position.set(x,1.4,z);trunk.castShadow=true;scene.add(trunk);for(let j=0;j<9;j++){const crown=new THREE.Mesh(new THREE.IcosahedronGeometry(.85+Math.random()*.45,2),leafMats[j%3]);crown.position.set(x+(Math.random()-.5)*1.5,2.5+Math.random()*2,z+(Math.random()-.5)*1.5);crown.castShadow=true;scene.add(crown)}}
-const lamps=[];for(let z=-108;z<=108;z+=24)for(const side of [-1,1]){const x=side*10.8;box(.16,6,.16,darkMat,x,3,z);box(1.1,.12,.16,darkMat,x+(side<0?.45:-.45),5.8,z);const light=new THREE.PointLight(0xffd7a0,0,17);light.position.set(x+(side<0?.8:-.8),5.6,z);scene.add(light);lamps.push(light)}
+for(let z=-108;z<=108;z+=15)for(const side of [-1,1]){const x=side*29;const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.13,.22,2.8,10),bark);trunk.position.set(x,1.4,z);trunk.castShadow=true;scene.add(trunk);for(let j=0;j<9;j++){const crown=new THREE.Mesh(new THREE.IcosahedronGeometry(.85+Math.random()*.45,2),leafMats[j%3]);crown.position.set(x+(Math.random()-.5)*1.5,2.5+Math.random()*2,z+(Math.random()-.5)*1.5);crown.castShadow=true;scene.add(crown)}}
+const lamps=[];for(let z=-108;z<=108;z+=24)for(const side of [-1,1]){const x=side*22.8;box(.16,6,.16,darkMat,x,3,z);box(1.1,.12,.16,darkMat,x+(side<0?.45:-.45),5.8,z);const light=new THREE.PointLight(0xffd7a0,0,17);light.position.set(x+(side<0?.8:-.8),5.6,z);scene.add(light);lamps.push(light)}
 // Game objectives are intentionally separate from the traffic and pedestrian assets.
 const targets=[];const trashMat=new THREE.MeshStandardMaterial({color:0x9bb5bb,metalness:.72,roughness:.3});
 function makeTree(x,z){const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.13,.2,2.1,9),bark);trunk.position.set(x,1.05,z);scene.add(trunk);for(let i=0;i<8;i++){const c=new THREE.Mesh(new THREE.IcosahedronGeometry(.9+Math.random()*.3,2),leafMats[i%3]);c.position.set(x+(Math.random()-.5),2.3+Math.random()*1.1,z+(Math.random()-.5));c.castShadow=true;scene.add(c)}}
@@ -109,156 +117,154 @@ function addTarget(kind,x,z){const g=new THREE.Group();g.position.set(x,0,z);g.u
 [[-7,-14],[7,18],[-7,54],[7,-63],[-7,87],[7,-96],[-8,37],[8,-39],[-7,3],[7,70]].forEach(p=>addTarget('trash',...p));
 [[-17,-78],[17,-25],[-17,36],[17,83],[-17,65],[17,-91]].forEach(p=>addTarget('tree',...p));
 
-const PERSON_URLS=[
-  {name:'Michelle',url:'https://threejs.org/examples/models/gltf/Michelle.glb'},
-  {name:'Soldier',url:'https://threejs.org/examples/models/gltf/Soldier.glb'}
-];
+// Procedural pedestrian people: no Michelle, Soldier, robot, dance or external character assets.
+const npcs=[],vehicles=[],trainCars=[],underpassLights=[];
+const personPalette=[0x315a78,0x7d4537,0x526b4b,0x4a4b59,0xb28a42,0x8b526e,0x3c7777];
+function humanPart(parent,geometry,material,x,y,z){const m=new THREE.Mesh(geometry,material);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m}
+function makePedestrian(index){
+  const root=new THREE.Group(),skin=new THREE.MeshStandardMaterial({color:[0xd7a783,0xc99572,0xe0b995][index%3],roughness:.8});
+  const shirt=new THREE.MeshStandardMaterial({color:personPalette[index%personPalette.length],roughness:.82});
+  const pants=new THREE.MeshStandardMaterial({color:[0x293746,0x3c4148,0x4d514c,0x252c35][index%4],roughness:.9});
+  const shoe=new THREE.MeshStandardMaterial({color:0x242629,roughness:.8});
+  // Overall measured height: exactly 1.75 world units from sole to head top.
+  const body=new THREE.Group();root.add(body);
+  humanPart(body,new THREE.CapsuleGeometry(.205,.39,5,10),shirt,0,1.12,0).scale.set(1,1.05,.72);
+  humanPart(body,new THREE.SphereGeometry(.145,14,12),pants,0,.83,0).scale.set(1,.75,.78);
+  humanPart(body,new THREE.CylinderGeometry(.055,.065,.09,10),skin,0,1.43,0);
+  humanPart(body,new THREE.SphereGeometry(.125,18,16),skin,0,1.59,0);
+  const hair=new THREE.MeshStandardMaterial({color:[0x241d19,0x34251e,0x514035][index%3],roughness:1});
+  humanPart(body,new THREE.SphereGeometry(.128,16,12,0,Math.PI*2,0,Math.PI*.58),hair,0,1.625,0);
+  const makeLimb=(isArm,side)=>{
+    const pivot=new THREE.Group();pivot.position.set(side*(isArm?.235:.105),isArm?1.31:.78,0);body.add(pivot);
+    const len=isArm?.34:.39,mat=isArm?shirt:pants;
+    humanPart(pivot,new THREE.CapsuleGeometry(isArm?.065:.085,len*.82,4,8),mat,0,-len*.42,0);
+    if(isArm){humanPart(pivot,new THREE.SphereGeometry(.065,10,8),skin,0,-len*.88,0)}
+    else{humanPart(pivot,new THREE.BoxGeometry(.16,.09,.29),shoe,0,-len-.035,.065)}
+    return pivot;
+  };
+  const limbs={leftArm:makeLimb(true,-1),rightArm:makeLimb(true,1),leftLeg:makeLimb(false,-1),rightLeg:makeLimb(false,1)};
+  // Calibrate the generated figure's bounding box to precisely 1.75 m.
+  const bounds=new THREE.Box3().setFromObject(root),h=bounds.max.y-bounds.min.y;root.scale.y=1.75/h;root.position.y=-bounds.min.y*root.scale.y;
+  const side=index%2?1:-1,dir=index%3===0?-1:1;
+  root.position.set(side*(24.2+Math.random()*1.8),0,-112+Math.random()*224);
+  root.rotation.y=dir>0?0:Math.PI;scene.add(root);
+  npcs.push({root,limbs,dir,speed:.65+Math.random()*.28,phase:Math.random()*Math.PI*2});
+}
+for(let i=0;i<20;i++)makePedestrian(i);
+
 const FERRARI_URL='https://threejs.org/examples/models/gltf/ferrari.glb';
 const DRACO_PATH='https://www.gstatic.com/draco/versioned/decoders/1.5.6/';
-const dracoLoader=new DRACOLoader();
-dracoLoader.setDecoderPath(DRACO_PATH);
-dracoLoader.preload();
-loader.setDRACOLoader(dracoLoader);
-const npcs=[],vehicles=[],mixers=[];
-function centerAndScale(model,targetHeight){
-  const b=new THREE.Box3().setFromObject(model),size=b.getSize(new THREE.Vector3());
-  const scale=targetHeight/Math.max(size.y,.001);model.scale.multiplyScalar(scale);
-  const fit=new THREE.Box3().setFromObject(model);model.position.y-=fit.min.y;
-  model.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});
+const dracoLoader=new DRACOLoader();dracoLoader.setDecoderPath(DRACO_PATH);dracoLoader.preload();loader.setDRACOLoader(dracoLoader);
+function paintCar(model,color){
+  model.traverse(o=>{if(!o.isMesh)return;const name=(o.name+' '+(o.material?.name||'')).toLowerCase();
+    if(/body|paint|car.?body|shell/.test(name)){const apply=m=>{const n=m.clone();if(n.color)n.color.setHex(color);if('clearcoat'in n)n.clearcoat=1;return n};o.material=Array.isArray(o.material)?o.material.map(apply):apply(o.material)}
+    o.castShadow=true;o.receiveShadow=true;
+  });
 }
-function chooseWalkClip(gltf){
-  return gltf.animations.find(a=>/walk|walking/i.test(a.name))
-    ||gltf.animations.find(a=>/run|running/i.test(a.name))
-    ||gltf.animations[0]
-    ||null;
-}
-function addPedestrianCrowd(gltf,personName){
-  const clip=chooseWalkClip(gltf);
-  for(let i=0;i<14;i++){
-    const model=skeletonClone(gltf.scene);centerAndScale(model,personName==='Michelle'?1.68:1.76);
+function createTraffic(gltf){
+  const colors=[0xd71920,0x17191d,0xf2f2ef,0x9ba3ad,0x164b9a,0x7b1820,0x34734d,0xe1a52a];
+  const lanes=[-14.3,-10.2,-6.1,-2.0,2.0,6.1,10.2,14.3];
+  lanes.forEach((lane,i)=>{
+    const model=gltf.scene.clone(true),bounds=new THREE.Box3().setFromObject(model),size=bounds.getSize(new THREE.Vector3());
+    model.scale.multiplyScalar(1.3/Math.max(size.y,.001));
+    const fit=new THREE.Box3().setFromObject(model);model.position.y-=fit.min.y;
+    model.position.x-=(fit.min.x+fit.max.x)/2;model.position.z-=(fit.min.z+fit.max.z)/2;
+    paintCar(model,colors[i%colors.length]);
     const root=new THREE.Group();root.add(model);
-    const side=i%2?1:-1,dir=Math.random()>.5?1:-1;
-    root.position.set(side*(13.2+Math.random()*5),0,-115+Math.random()*230);
-    root.rotation.y=dir>0?0:Math.PI;scene.add(root);
-    if(clip){const mixer=new THREE.AnimationMixer(model);mixer.clipAction(clip).play();mixers.push(mixer);}
-    npcs.push({root,side,dir,speed:.55+Math.random()*.45,personName});
-  }
-}
-function loadPedestrians(){
-  let completed=0;const loaded=[];
-  PERSON_URLS.forEach(person=>{
-    loader.load(person.url,gltf=>{
-      loaded.push({person,gltf});
-      if(++completed===PERSON_URLS.length){
-        loaded.forEach(item=>addPedestrianCrowd(item.gltf,item.person.name));
-        $('assetStatus').textContent='Michelle · Soldier 캐릭터 로드 완료 · 거리 보행자 '+npcs.length+'명';
-      }
-    },undefined,error=>{
-      console.error(person.name+' 캐릭터 CDN 로드 실패',error);
-      if(++completed===PERSON_URLS.length){
-        loaded.forEach(item=>addPedestrianCrowd(item.gltf,item.person.name));
-        $('assetStatus').textContent=loaded.length
-          ?'일부 캐릭터만 로드됨 · 보행자 '+npcs.length+'명'
-          :'캐릭터 CDN 연결 실패 · 게임은 계속 실행됩니다';
-      }
-    });
-  });
-}
-function setFerrariBodyPaint(model,color){
-  const meshes=[];
-  model.traverse(o=>{if(o.isMesh){
-    const n=(o.name+' '+(Array.isArray(o.material)?o.material.map(m=>m.name).join(' '):(o.material?.name||''))).toLowerCase();
-    if(/body|paint|car.?body/.test(n))meshes.push(o);
-  }});
-  if(!meshes.length){
-    let largest=null,largestVolume=-1;
-    model.traverse(o=>{if(o.isMesh&&o.geometry){
-      if(!o.geometry.boundingBox)o.geometry.computeBoundingBox();
-      const box=o.geometry.boundingBox;if(!box)return;
-      const size=box.getSize(new THREE.Vector3()),volume=size.x*size.y*size.z;
-      if(volume>largestVolume){largest=o;largestVolume=volume;}
-    }});
-    if(largest)meshes.push(largest);
-  }
-  meshes.forEach(mesh=>{
-    const paint=material=>{
-      const m=material.clone();
-      if(m.color)m.color.setHex(color);
-      if(m.isMeshPhysicalMaterial||m.isMeshStandardMaterial){m.metalness=Math.max(m.metalness||0,.35);m.roughness=Math.min(m.roughness||.35,.3);m.clearcoat=1;m.clearcoatRoughness=.08;m.envMapIntensity=1.8;}
-      return m;
-    };
-    mesh.material=Array.isArray(mesh.material)?mesh.material.map(paint):paint(mesh.material);
-  });
-}
-function loadCars(){
-  loader.load(FERRARI_URL,gltf=>{
-    spawnFerrariFleet(gltf);
-    $('assetStatus').textContent+=' · Ferrari 458 GLB 차량 '+vehicles.length+'대 로드';
-    $('traffic').textContent='🏎️ Ferrari 차량 '+vehicles.length+'대';
-  },undefined,error=>{
-    console.error('Ferrari GLB / Draco 로드 실패',error);
-    $('traffic').textContent='차량 CDN 연결 실패';
-    $('assetStatus').textContent='Ferrari 모델 로드 실패 · 보행자와 게임은 계속 실행됩니다';
-    spawnFallbackCars();
-  });
-}
-function spawnFerrariFleet(gltf){
-  const colors=[0xd71920,0x17191d,0xf2f2ef,0x9ba3ad,0x164b9a,0x7b1820];
-  const fleet=[
-    {lane:-4.2,z:-112,dir:1},{lane:4.2,z:112,dir:-1},
-    {lane:-4.2,z:-48,dir:1},{lane:4.2,z:48,dir:-1},
-    {lane:-4.2,z:18,dir:1},{lane:4.2,z:-18,dir:-1}
-  ];
-  fleet.forEach((cfg,i)=>{
-    const model=skeletonClone(gltf.scene);
-    const bounds=new THREE.Box3().setFromObject(model),size=bounds.getSize(new THREE.Vector3());
-    const longest=Math.max(size.x,size.z);
-    model.scale.multiplyScalar(4.9/Math.max(longest,.001));
-    const scaled=new THREE.Box3().setFromObject(model);
-    model.position.y-=scaled.min.y;
-    model.position.x-=(scaled.min.x+scaled.max.x)/2;
-    model.position.z-=(scaled.min.z+scaled.max.z)/2;
-    setFerrariBodyPaint(model,colors[i%colors.length]);
-    model.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});
-    const root=new THREE.Group();root.add(model);
-    root.position.set(cfg.lane,.06,cfg.z);
-    root.rotation.y=cfg.dir>0?Math.PI:0;
-    scene.add(root);
+    const dir=i<4?1:-1;root.position.set(lane,0,-112+(i%4)*52);root.rotation.y=dir>0?Math.PI:0;scene.add(root);
     const wheels=[];root.traverse(o=>{if(o.isMesh&&/wheel|tire|tyre|rim/i.test(o.name))wheels.push(o)});
-    vehicles.push({root,dir:cfg.dir,lane:cfg.lane,speed:7.5+i%3,base:7.5+i%3,length:4.9,wheels,brand:'Ferrari 458'});
+    vehicles.push({root,dir,lane,speed:8.5+(i%3),base:8.5+(i%3),wheels,underpass:i===1||i===5});
   });
+  $('traffic').textContent='🚘 차량 '+vehicles.length+'대 · 8차선';
 }
-function spawnFallbackCars(){
-  const bodyColors=[0xd71920,0x17191d,0xf2f2ef,0x9ba3ad,0x164b9a];
-  for(let i=0;i<5;i++){
-    const root=new THREE.Group(),paint=new THREE.MeshPhysicalMaterial({color:bodyColors[i],metalness:.55,roughness:.24,clearcoat:1});
-    const lower=new THREE.Mesh(new THREE.BoxGeometry(2.05,.55,4.3),paint);lower.position.y=.62;root.add(lower);
-    const cabin=new THREE.Mesh(new THREE.BoxGeometry(1.65,.62,2.15),new THREE.MeshPhysicalMaterial({color:0x17232c,metalness:.3,roughness:.18,clearcoat:.8}));cabin.position.set(0,1.15,-.1);root.add(cabin);
-    const rubber=new THREE.MeshStandardMaterial({color:0x151515,roughness:.9});
-    for(const x of [-.94,.94])for(const z of [-1.35,1.35]){
-      const wheel=new THREE.Mesh(new THREE.CylinderGeometry(.34,.34,.2,18),rubber);wheel.rotation.z=Math.PI/2;wheel.position.set(x,.38,z);root.add(wheel);
-    }
-    const dir=i%2? -1:1,lane=i%2?4.2:-4.2;
-    root.position.set(lane,.05,-100+i*42);root.rotation.y=dir>0?Math.PI:0;scene.add(root);
-    vehicles.push({root,dir,lane,speed:7+i%3,base:7+i%3,length:4.5,wheels:[],brand:'fallback'});
-  }
+function fallbackTraffic(){
+  const cols=[0xd71920,0x17191d,0xf2f2ef,0x9ba3ad,0x164b9a,0x7b1820];
+  for(let i=0;i<8;i++){const root=new THREE.Group(),paint=new THREE.MeshPhysicalMaterial({color:cols[i%cols.length],metalness:.55,roughness:.24,clearcoat:1});
+    const body=new THREE.Mesh(new THREE.BoxGeometry(1.9,.62,4.4),paint);body.position.y=.72;root.add(body);
+    const cabin=new THREE.Mesh(new THREE.BoxGeometry(1.55,.68,2.2),new THREE.MeshPhysicalMaterial({color:0x17232c,metalness:.3,roughness:.18}));cabin.position.set(0,1.35,-.1);root.add(cabin);
+    const dir=i<4?1:-1,lane=[-14.3,-10.2,-6.1,-2,2,6.1,10.2,14.3][i];root.position.set(lane,0,-105+(i%4)*55);root.rotation.y=dir>0?Math.PI:0;scene.add(root);vehicles.push({root,dir,lane,speed:8,base:8,wheels:[],underpass:i===1||i===5});}
+  $('traffic').textContent='🚘 대체 차량 '+vehicles.length+'대';
 }
-loadPedestrians();loadCars();
+loader.load(FERRARI_URL,createTraffic,undefined,e=>{console.warn('Ferrari GLB 로드 실패',e);fallbackTraffic()});
 
-const controls=new PointerLockControls(camera,renderer.domElement),keys={};let vy=0,onGround=true,elapsed=0,trashCount=0,treeCount=0;
-addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='Space')e.preventDefault();if(e.code==='KeyE')interact()});addEventListener('keyup',e=>keys[e.code]=false);
+// Underpass: lowered carriageway, concrete retaining walls, roof and illuminated ramp approaches.
+const tunnelRoadMat=new THREE.MeshStandardMaterial({color:0x292e32,roughness:.92});
+const tunnelConcrete=new THREE.MeshStandardMaterial({color:0x737a7d,roughness:.92});
+plane(11,82,tunnelRoadMat,-10.2,-4.6,0);
+for(const x of [-16,-4.4])box(.55,5.2,82,tunnelConcrete,x,-2.0,0);
+box(11.8,.55,82,tunnelConcrete,-10.2,.05,0);
+for(let z=-37;z<=37;z+=9){const glow=new THREE.MeshStandardMaterial({color:0xffe6b5,emissive:0xffc978,emissiveIntensity:2.2});box(1.2,.12,.35,glow,-10.2,-.38,z);const p=new THREE.PointLight(0xffc978,2.1,13);p.position.set(-10.2,-.9,z);scene.add(p);underpassLights.push(p)}
+// Sloped approach decks at each end.
+function rampDeck(z1,z2,y1,y2,x){const length=Math.hypot(z2-z1,y2-y1),angle=-Math.atan2(y2-y1,z2-z1);const m=new THREE.Mesh(new THREE.BoxGeometry(11,.35,length),tunnelRoadMat);m.position.set(x,(y1+y2)/2,(z1+z2)/2);m.rotation.x=angle;scene.add(m)}
+rampDeck(-65,-37,0,-4.6,-10.2);rampDeck(37,65,-4.6,0,-10.2);
+for(const z of [-50,50])for(const x of [-16,-4.4])box(.45,2.7,12,tunnelConcrete,x,-1.2,z);
+
+// Underground metro station and transparent cutaway tunnel, at a deeper level.
+const railMat=new THREE.MeshStandardMaterial({color:0x555b60,metalness:.8,roughness:.35});
+const sleeperMat=new THREE.MeshStandardMaterial({color:0x493e34,roughness:.95});
+const glassRoof=new THREE.MeshPhysicalMaterial({color:0x9ed8e8,transparent:true,opacity:.19,roughness:.12,metalness:.2,side:THREE.DoubleSide,depthWrite:false});
+const stationY=-13.2;
+plane(16,220,new THREE.MeshStandardMaterial({color:0x20282d,roughness:.95}),0,stationY-1,0);
+for(const x of [-3.1,3.1]){const rail=new THREE.Mesh(new THREE.BoxGeometry(.16,.16,220),railMat);rail.position.set(x,stationY,-0);scene.add(rail)}
+for(let z=-108;z<110;z+=2.2)box(7,.16,.35,sleeperMat,0,stationY-.12,z);
+for(const x of [-8,8])box(.45,7,220,tunnelConcrete,x,stationY+2.4,0);
+box(16,.28,220,glassRoof,0,-8.9,0);
+for(const x of [-7.5,7.5])box(.18,8,220,new THREE.MeshStandardMaterial({color:0x94b7c0,transparent:true,opacity:.25}),x,-9.1,0);
+const platformMat=new THREE.MeshStandardMaterial({color:0x777f82,roughness:.8});
+for(const x of [-5.4,5.4])box(3.2,.4,150,platformMat,x,-9.1,0);
+for(let z=-70;z<=70;z+=18){const light=new THREE.PointLight(0xffe2b5,1.4,15);light.position.set(0,-10.1,z);scene.add(light)}
+const trainMat=new THREE.MeshStandardMaterial({color:0xd9e1e4,metalness:.55,roughness:.28});
+const trainWindow=new THREE.MeshPhysicalMaterial({color:0x17313d,metalness:.25,roughness:.15,clearcoat:.9});
+const trainLights=new THREE.MeshBasicMaterial({color:0xffe8bd});
+const trainRoot=new THREE.Group();scene.add(trainRoot);
+for(let i=0;i<4;i++){const car=new THREE.Group();const shell=new THREE.Mesh(new THREE.BoxGeometry(3.8,2.65,13.2),trainMat);shell.position.y=1.4;car.add(shell);
+ const roof=new THREE.Mesh(new THREE.BoxGeometry(3.5,.22,12.8),darkMat);roof.position.y=2.78;car.add(roof);
+ const windows=new THREE.Mesh(new THREE.BoxGeometry(3.84,1.05,10.5),trainWindow);windows.position.set(0,1.72,0);car.add(windows);
+ for(const side of [-1,1])for(let w=0;w<5;w++){const frame=new THREE.Mesh(new THREE.BoxGeometry(.05,.95,1.7),new THREE.MeshStandardMaterial({color:0xc6d0d2,metalness:.5}));frame.position.set(side*1.94,1.72,-4.2+w*2.1);car.add(frame)}
+ for(const side of [-1,1]){const strip=new THREE.Mesh(new THREE.BoxGeometry(.05,.12,12.5),new THREE.MeshBasicMaterial({color:0x25a8c7}));strip.position.set(side*1.93,.75,0);car.add(strip)}
+ for(const side of [-1,1]){const glow=new THREE.Mesh(new THREE.BoxGeometry(3.1,.08,.08),trainLights);glow.position.set(0,1.65,side*6.62);car.add(glow)}
+ car.position.z=-i*13.4;trainRoot.add(car);trainCars.push(car);
+}
+trainRoot.position.set(0,stationY-1.35,-100);
+const trainInterior=new THREE.PointLight(0xffdfb0,2.2,26);trainInterior.position.set(0,stationY+1.4,0);scene.add(trainInterior);
+const orbit=new OrbitControls(camera,renderer.domElement);orbit.enabled=false;orbit.target.set(0,0,0);orbit.enableDamping=true;
+const controls=new PointerLockControls(camera,renderer.domElement),keys={};let vy=0,onGround=true,elapsed=0,trashCount=0,treeCount=0,viewMode=0;const playerAvatar=new THREE.Group();scene.add(playerAvatar);
+const playerBody=makePedestrian(999);scene.remove(playerBody.root);playerAvatar.add(playerBody.root);playerBody.root.position.set(0,0,0);playerAvatar.visible=false;
+function setViewMode(next){viewMode=(next+3)%3;if(controls.isLocked)controls.unlock();orbit.enabled=viewMode===2;playerAvatar.visible=viewMode===1;
+  if(viewMode===0){camera.position.set(0,1.68,96);$('viewToggle').textContent='시점: 1인칭';toast('1인칭 걷기 모드 · 화면을 클릭해 마우스 조작')}
+  else if(viewMode===1){$('viewToggle').textContent='시점: 3인칭';toast('3인칭 플레이어 모드')}
+  else{camera.position.set(58,42,82);orbit.target.set(0,0,0);orbit.update();$('viewToggle').textContent='시점: 자유 시점';toast('자유 시점 · 마우스로 회전 및 확대')}
+}
+$('viewToggle').onclick=()=>setViewMode(viewMode+1);
+addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='Space')e.preventDefault();if(e.code==='KeyE')interact();if(e.code==='KeyV')setViewMode(viewMode+1)});addEventListener('keyup',e=>keys[e.code]=false);
 function interact(){if(!controls.isLocked)return;let best=3.8,target=null;for(const t of targets)if(!t.userData.done){const d=camera.position.distanceTo(t.position);if(d<best){best=d;target=t}}if(!target){toast('목표물 가까이 다가가세요.');return}target.userData.done=true;const kind=target.userData.kind;scene.remove(target);if(kind==='trash')trashCount++;else{treeCount++;makeTree(target.position.x,target.position.z)}const pct=Math.round((trashCount+treeCount)/16*100);$('trashHud').textContent='🗑️ '+trashCount+'/10';$('treeHud').textContent='🌳 '+treeCount+'/6';$('score').textContent='🌱 '+pct+'%';$('bar').style.width=pct+'%';$('tasks').textContent='쓰레기 수거 '+trashCount+'/10 · 나무 심기 '+treeCount+'/6';toast(kind==='trash'?'쓰레기를 수거했어요!':'나무를 심었어요!')}
 const audio={ctx:null,on:false};function beep(f,d){if(!audio.on)return;if(!audio.ctx)audio.ctx=new AudioContext();const o=audio.ctx.createOscillator(),g=audio.ctx.createGain();o.frequency.value=f;g.gain.setValueAtTime(.05,audio.ctx.currentTime);g.gain.exponentialRampToValueAtTime(.001,audio.ctx.currentTime+d);o.connect(g);g.connect(audio.ctx.destination);o.start();o.stop(audio.ctx.currentTime+d)}
 $('sound').onclick=()=>{audio.on=!audio.on;$('sound').textContent=audio.on?'🔊 소리 끄기':'🔇 소리 켜기';if(audio.on){if(!audio.ctx)audio.ctx=new AudioContext();audio.ctx.resume();beep(660,.12)}};
 const clock=new THREE.Clock();
-function update(dt){elapsed+=dt;const cycle=(elapsed/520)%1,h=(6+cycle*24)%24,hh=Math.floor(h),mm=Math.floor((h-hh)*60);$('clock').textContent='🕒 '+String(hh).padStart(2,'0')+':'+String(mm).padStart(2,'0');const angle=cycle*Math.PI*2-Math.PI/2,day=THREE.MathUtils.smoothstep(Math.sin(angle),-.18,.3),night=1-day;sun.position.set(Math.cos(angle)*85,Math.max(8,Math.sin(angle)*100),32);sun.intensity=.35+day*2.8;hemi.intensity=.3+day*.75;lamps.forEach(l=>l.intensity=night*2.3);const sky=new THREE.Color(0x8dbbd3).lerp(new THREE.Color(0xe7a17d),Math.max(0,1-Math.abs(Math.sin(angle))*4)*.6).lerp(new THREE.Color(0x081526),night*.94);if(scene.background&&scene.background.isColor)scene.background.copy(sky);scene.fog.color.copy(sky);
- for(const n of npcs){n.root.position.z+=n.dir*n.speed*dt;if(n.root.position.z>120)n.root.position.z=-120;if(n.root.position.z< -120)n.root.position.z=120;n.root.rotation.y=n.dir>0?Math.PI:0}
- for(const v of vehicles){let desired=v.base,nearest=Infinity;for(const other of vehicles){if(other===v||other.dir!==v.dir||other.lane!==v.lane)continue;const gap=(other.root.position.z-v.root.position.z)*v.dir;if(gap>0&&gap<nearest)nearest=gap}if(nearest<13)desired*=THREE.MathUtils.clamp((nearest-5)/8,0,1);v.speed=THREE.MathUtils.damp(v.speed,desired,2.4,dt);v.root.position.z+=v.dir*v.speed*dt;if(v.root.position.z>130)v.root.position.z=-130;if(v.root.position.z< -130)v.root.position.z=130;v.wheels.forEach(w=>w.rotation.x+=dt*v.speed*v.dir*1.4)}
- mixers.forEach(m=>m.update(dt));
- if(controls.isLocked){const f=(keys.KeyW?1:0)-(keys.KeyS?1:0),s=(keys.KeyD?1:0)-(keys.KeyA?1:0),forward=new THREE.Vector3();camera.getWorldDirection(forward);forward.y=0;forward.normalize();const right=new THREE.Vector3().crossVectors(forward,new THREE.Vector3(0,1,0)).normalize();const v=forward.multiplyScalar(f).add(right.multiplyScalar(s));if(v.lengthSq())controls.getObject().position.add(v.normalize().multiplyScalar(7.2*dt));if(keys.Space&&onGround){vy=7;onGround=false;beep(250,.16)}vy-=18*dt;camera.position.y+=vy*dt;if(camera.position.y<1.7){camera.position.y=1.7;vy=0;onGround=true}let near=null,dist=4;for(const t of targets)if(!t.userData.done){const d=camera.position.distanceTo(t.position);if(d<dist){dist=d;near=t}}$('hint').textContent=near?'E 키: '+(near.userData.kind==='trash'?'쓰레기 수거':'나무 심기'):'WASD 이동 · SPACE 점프 · E 상호작용';}
-}
-function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.04);update(dt);composer.render()}
-renderer.domElement.addEventListener('click',()=>{if(!controls.isLocked)controls.lock()});
+function update(dt){
+ elapsed+=dt;const cycle=(elapsed/520)%1,h=(6+cycle*24)%24,hh=Math.floor(h),mm=Math.floor((h-hh)*60);
+ $('clock').textContent='🕒 '+String(hh).padStart(2,'0')+':'+String(mm).padStart(2,'0');
+ const angle=cycle*Math.PI*2-Math.PI/2,day=THREE.MathUtils.smoothstep(Math.sin(angle),-.18,.3),night=1-day;
+ sun.position.set(Math.cos(angle)*85,Math.max(8,Math.sin(angle)*100),32);sun.intensity=.35+day*2.8;hemi.intensity=.3+day*.75;
+ lamps.forEach(l=>l.intensity=night*2.3);const sky=new THREE.Color(0x8dbbd3).lerp(new THREE.Color(0xe7a17d),Math.max(0,1-Math.abs(Math.sin(angle))*4)*.6).lerp(new THREE.Color(0x081526),night*.94);
+ if(scene.background&&scene.background.isColor)scene.background.copy(sky);scene.fog.color.copy(sky);
+ for(const n of npcs){n.root.position.z+=n.dir*n.speed*dt;if(n.root.position.z>120)n.root.position.z=-120;if(n.root.position.z< -120)n.root.position.z=120;
+  const swing=Math.sin(elapsed* n.speed*2.8+n.phase)*.48;n.limbs.leftLeg.rotation.x=swing;n.limbs.rightLeg.rotation.x=-swing;n.limbs.leftArm.rotation.x=-swing*.72;n.limbs.rightArm.rotation.x=swing*.72;n.root.rotation.y=n.dir>0?0:Math.PI;}
+ for(const v of vehicles){let desired=v.base,nearest=Infinity;for(const other of vehicles){if(other===v||other.dir!==v.dir||other.lane!==v.lane)continue;const gap=(other.root.position.z-v.root.position.z)*v.dir;if(gap>0&&gap<nearest)nearest=gap}
+  if(nearest<13)desired*=THREE.MathUtils.clamp((nearest-5)/8,0,1);v.speed=THREE.MathUtils.damp(v.speed,desired,2.4,dt);
+  v.root.position.z+=v.dir*v.speed*dt;if(v.root.position.z>130)v.root.position.z=-130;if(v.root.position.z< -130)v.root.position.z=130;
+  if(v.underpass){const z=v.root.position.z,depth=(z> -65&&z< -37)?THREE.MathUtils.mapLinear(z,-65,-37,0,-4.6):(z>=-37&&z<=37)?-4.6:(z>37&&z<65)?THREE.MathUtils.mapLinear(z,37,65,-4.6,0):0;v.root.position.y=depth;}
+  v.wheels.forEach(w=>w.rotation.x+=dt*v.speed*v.dir*1.4);}
+ const trainTravel=(Math.sin(elapsed*.16)*70);trainRoot.position.z=-trainTravel;trainRoot.children.forEach((car,i)=>{car.position.z=-i*13.4});
+ if(controls.isLocked){const f=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0),side=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0),forward=new THREE.Vector3();camera.getWorldDirection(forward);forward.y=0;forward.normalize();const right=new THREE.Vector3().crossVectors(forward,new THREE.Vector3(0,1,0)).normalize();const move=forward.multiplyScalar(f).add(right.multiplyScalar(side));if(move.lengthSq())controls.getObject().position.add(move.normalize().multiplyScalar(6.2*dt));
+  vy-=18*dt;camera.position.y+=vy*dt;if(camera.position.y<1.68){camera.position.y=1.68;vy=0;onGround=true}
+  if(viewMode===1){playerAvatar.position.copy(controls.getObject().position);playerAvatar.rotation.y=camera.rotation.y;camera.position.y=1.68;}
+  let near=null,dist=4;for(const t of targets)if(!t.userData.done){const d=camera.position.distanceTo(t.position);if(d<dist){dist=d;near=t}}
+  $('hint').textContent=near?'E 키: '+(near.userData.kind==='trash'?'쓰레기 수거':'나무 심기'):'WASD/방향키 이동 · SPACE 점프 · E 상호작용 · V 시점 전환';
+ }else if(viewMode===1){const p=playerAvatar.position;const offset=new THREE.Vector3(0,3.2,7).applyAxisAngle(new THREE.Vector3(0,1,0),playerAvatar.rotation.y);camera.position.lerp(new THREE.Vector3(p.x+offset.x,3.1,p.z+offset.z),.12);camera.lookAt(p.x,1.05,p.z);}
+ else if(viewMode===2)orbit.update();
+}function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.04);update(dt);composer.render()}
+renderer.domElement.addEventListener('click',()=>{if(viewMode===0&&!controls.isLocked)controls.lock()});
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);composer.setSize(innerWidth,innerHeight)});
 animate();
 </script>
