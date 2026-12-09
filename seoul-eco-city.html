@@ -211,7 +211,7 @@ for(const x of [-8,8])box(.45,7,220,tunnelConcrete,x,stationY+2.4,0);
 box(16,.28,220,glassRoof,0,-8.9,0);
 for(const x of [-7.5,7.5])box(.18,8,220,new THREE.MeshStandardMaterial({color:0x94b7c0,transparent:true,opacity:.25}),x,-9.1,0);
 const platformMat=new THREE.MeshStandardMaterial({color:0x777f82,roughness:.8});
-for(const x of [-5.4,5.4])box(3.2,.4,150,platformMat,x,-9.1,0);
+for(const x of [-5.4,5.4])box(3.2,.4,150,platformMat,x,-12.0,0);
 for(let z=-70;z<=70;z+=18){const light=new THREE.PointLight(0xffe2b5,1.4,15);light.position.set(0,-10.1,z);scene.add(light)}
 const trainMat=new THREE.MeshStandardMaterial({color:0xd9e1e4,metalness:.55,roughness:.28});
 const trainWindow=new THREE.MeshPhysicalMaterial({color:0x17313d,metalness:.25,roughness:.15,clearcoat:.9});
@@ -225,14 +225,14 @@ for(let i=0;i<4;i++){const car=new THREE.Group();const shell=new THREE.Mesh(new 
  for(const side of [-1,1]){const glow=new THREE.Mesh(new THREE.BoxGeometry(3.1,.08,.08),trainLights);glow.position.set(0,1.65,side*6.62);car.add(glow)}
  car.position.z=-i*13.4;trainRoot.add(car);trainCars.push(car);
 }
-trainRoot.position.set(0,stationY-1.35,-100);
+trainRoot.position.set(0,stationY-.1,-100);
 const trainInterior=new THREE.PointLight(0xffdfb0,2.2,26);trainInterior.position.set(0,stationY+1.4,0);scene.add(trainInterior);
 const orbit=new OrbitControls(camera,renderer.domElement);orbit.enabled=false;orbit.target.set(0,0,0);orbit.enableDamping=true;
 const controls=new PointerLockControls(camera,renderer.domElement),keys={};let vy=0,onGround=true,elapsed=0,trashCount=0,treeCount=0,viewMode=0;const playerAvatar=new THREE.Group();scene.add(playerAvatar);
-const playerBody=makePedestrian(999);scene.remove(playerBody.root);playerAvatar.add(playerBody.root);playerBody.root.position.set(0,0,0);playerAvatar.visible=false;
+const playerBody=makePedestrian(999);npcs.pop();scene.remove(playerBody.root);playerAvatar.add(playerBody.root);playerBody.root.position.set(0,0,0);playerAvatar.visible=false;
 function setViewMode(next){viewMode=(next+3)%3;if(controls.isLocked)controls.unlock();orbit.enabled=viewMode===2;playerAvatar.visible=viewMode===1;
   if(viewMode===0){camera.position.set(0,1.68,96);$('viewToggle').textContent='시점: 1인칭';toast('1인칭 걷기 모드 · 화면을 클릭해 마우스 조작')}
-  else if(viewMode===1){$('viewToggle').textContent='시점: 3인칭';toast('3인칭 플레이어 모드')}
+  else if(viewMode===1){playerAvatar.position.set(camera.position.x,0,camera.position.z);$('viewToggle').textContent='시점: 3인칭';toast('3인칭 플레이어 모드 · WASD로 이동')}
   else{camera.position.set(58,42,82);orbit.target.set(0,0,0);orbit.update();$('viewToggle').textContent='시점: 자유 시점';toast('자유 시점 · 마우스로 회전 및 확대')}
 }
 $('viewToggle').onclick=()=>setViewMode(viewMode+1);
@@ -256,6 +256,15 @@ function update(dt){
   if(v.underpass){const z=v.root.position.z,depth=(z> -65&&z< -37)?THREE.MathUtils.mapLinear(z,-65,-37,0,-4.6):(z>=-37&&z<=37)?-4.6:(z>37&&z<65)?THREE.MathUtils.mapLinear(z,37,65,-4.6,0):0;v.root.position.y=depth;}
   v.wheels.forEach(w=>w.rotation.x+=dt*v.speed*v.dir*1.4);}
  const trainTravel=(Math.sin(elapsed*.16)*70);trainRoot.position.z=-trainTravel;trainRoot.children.forEach((car,i)=>{car.position.z=-i*13.4});
+ if(viewMode===1){
+  const f=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0),side=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0);
+  const forward=new THREE.Vector3(0,0,-1).applyAxisAngle(new THREE.Vector3(0,1,0),playerAvatar.rotation.y);
+  const right=new THREE.Vector3().crossVectors(forward,new THREE.Vector3(0,1,0)).normalize();
+  const move=forward.multiplyScalar(f).add(right.multiplyScalar(side));
+  if(move.lengthSq()){move.normalize();playerAvatar.position.add(move.multiplyScalar(5.8*dt));playerAvatar.rotation.y=Math.atan2(-move.x,-move.z)}
+  if(keys.Space&&onGround){vy=7;onGround=false}vy-=18*dt;playerAvatar.position.y=Math.max(0,playerAvatar.position.y+vy*dt);
+  if(playerAvatar.position.y===0){vy=0;onGround=true}
+ }
  if(controls.isLocked){const f=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0),side=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0),forward=new THREE.Vector3();camera.getWorldDirection(forward);forward.y=0;forward.normalize();const right=new THREE.Vector3().crossVectors(forward,new THREE.Vector3(0,1,0)).normalize();const move=forward.multiplyScalar(f).add(right.multiplyScalar(side));if(move.lengthSq())controls.getObject().position.add(move.normalize().multiplyScalar(6.2*dt));
   vy-=18*dt;camera.position.y+=vy*dt;if(camera.position.y<1.68){camera.position.y=1.68;vy=0;onGround=true}
   if(viewMode===1){playerAvatar.position.copy(controls.getObject().position);playerAvatar.rotation.y=camera.rotation.y;camera.position.y=1.68;}
