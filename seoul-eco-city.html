@@ -13,13 +13,13 @@
 #barbg{height:8px;background:#263b48;border-radius:8px;overflow:hidden;margin-top:7px}#bar{height:100%;width:0;background:linear-gradient(90deg,#39c879,#e4ff8b)}
 #hint{position:absolute;bottom:15px;left:50%;transform:translateX(-50%);text-align:center;width:max-content;max-width:94vw;font-size:13px}
 #cross{position:absolute;left:50%;top:50%;width:9px;height:9px;border:1px solid white;border-radius:50%;transform:translate(-50%,-50%)}
-#toast{position:absolute;top:25%;left:50%;transform:translateX(-50%);background:#073426ed;color:#bdffd0;padding:12px 18px;border-radius:10px;opacity:0;transition:opacity .2s;text-align:center;max-width:90vw}
+#soundToggle{position:fixed;top:12px;left:12px;z-index:5;pointer-events:auto;border:1px solid #b6e9e688;border-radius:12px;padding:10px 14px;background:#071722e8;color:#fff;font-weight:bold;cursor:pointer}#toast{position:absolute;top:25%;left:50%;transform:translateX(-50%);background:#073426ed;color:#bdffd0;padding:12px 18px;border-radius:10px;opacity:0;transition:opacity .2s;text-align:center;max-width:90vw}
 @media(max-width:650px){#mission{top:auto;bottom:68px;width:210px;font-size:10px}.pill{padding:7px;font-size:11px}.top{top:7px;gap:4px}}
 </style>
 </head>
 <body>
 <div id="hud">
- <div class="top"><div class="pill" id="clock">08:00</div><div class="pill" id="traffic">🚍 교통 0대</div><div class="pill" id="trashHud">🗑️ 쓰레기 0/10</div><div class="pill" id="treeHud">🌳 나무 0/6</div><div class="pill green" id="score">🌱 지속가능성 0%</div></div>
+ <button id="soundToggle" type="button">🔊 소리 켜기</button><div class="top"><div class="pill" id="clock">08:00</div><div class="pill" id="traffic">🚍 교통 0대</div><div class="pill" id="trashHud">🗑️ 쓰레기 0/10</div><div class="pill" id="treeHud">🌳 나무 0/6</div><div class="pill green" id="score">🌱 지속가능성 0%</div></div>
  <div id="mission"><b class="green">SEOUL ECO CITY · SDGs 11·13·15</b><br>도시를 깨끗하게 만들고 녹지를 늘려 보세요.<div id="barbg"><div id="bar"></div></div><div id="tasks">쓰레기 수거 0/10 · 나무 심기 0/6</div><div>시민 36명 · 자율주행 교통</div></div>
  <div id="cross"></div><div id="hint">화면 클릭 후 마우스 시점 조작 · WASD 이동 · SPACE 점프 · E 상호작용</div><div id="toast"></div>
 </div>
@@ -28,6 +28,49 @@
 import * as THREE from 'three';
 import {PointerLockControls} from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/controls/PointerLockControls.js';
 import {RoomEnvironment} from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/environments/RoomEnvironment.js';
+
+
+/* Procedural game audio: no external audio files required. */
+let audioCtx=null,masterGain=null,ambienceTimer=null,stepTimer=0,soundEnabled=false;
+function audioReady(){
+ if(!audioCtx){audioCtx=new (window.AudioContext||window.webkitAudioContext)();masterGain=audioCtx.createGain();masterGain.gain.value=.34;masterGain.connect(audioCtx.destination);}
+ if(audioCtx.state==='suspended')audioCtx.resume();
+}
+function tone(freq,duration,type='sine',volume=.08,slide=0){
+ if(!soundEnabled)return;audioReady();const o=audioCtx.createOscillator(),g=audioCtx.createGain(),now=audioCtx.currentTime;
+ o.type=type;o.frequency.setValueAtTime(Math.max(30,freq),now);if(slide)o.frequency.exponentialRampToValueAtTime(Math.max(30,freq+slide),now+duration);
+ g.gain.setValueAtTime(.0001,now);g.gain.exponentialRampToValueAtTime(volume,now+.025);g.gain.exponentialRampToValueAtTime(.0001,now+duration);
+ o.connect(g);g.connect(masterGain);o.start(now);o.stop(now+duration+.03);
+}
+function noiseBurst(duration=.12,volume=.035,filterFreq=700){
+ if(!soundEnabled)return;audioReady();const n=Math.floor(audioCtx.sampleRate*duration),buf=audioCtx.createBuffer(1,n,audioCtx.sampleRate),data=buf.getChannelData(0);
+ for(let i=0;i<n;i++)data[i]=(Math.random()*2-1)*(1-i/n);
+ const src=audioCtx.createBufferSource(),filter=audioCtx.createBiquadFilter(),g=audioCtx.createGain();
+ src.buffer=buf;filter.type='lowpass';filter.frequency.value=filterFreq;g.gain.value=volume;src.connect(filter);filter.connect(g);g.connect(masterGain);src.start();
+}
+function sfxStep(){noiseBurst(.075,.055,430);tone(92,.07,'sine',.035,-20)}
+function sfxJump(){tone(240,.18,'triangle',.07,230)}
+function sfxCollect(){tone(520,.12,'sine',.07,180);setTimeout(()=>tone(790,.18,'sine',.06,120),100)}
+function sfxPlant(){tone(360,.16,'triangle',.06,170);setTimeout(()=>tone(620,.22,'sine',.07,220),130)}
+function sfxClick(){tone(700,.07,'square',.025,-180)}
+function startAmbience(){
+ if(!soundEnabled)return;audioReady();
+ if(ambienceTimer)clearInterval(ambienceTimer);
+ // Quiet distant Seoul traffic bed and occasional birds.
+ const drone=audioCtx.createOscillator(),gain=audioCtx.createGain(),low=audioCtx.createBiquadFilter();
+ drone.type='sawtooth';drone.frequency.value=48;low.type='lowpass';low.frequency.value=115;gain.gain.value=.018;
+ drone.connect(low);low.connect(gain);gain.connect(masterGain);drone.start();
+ ambienceTimer=setInterval(()=>{if(soundEnabled&&Math.random()<.72){const base=1500+Math.random()*900;tone(base,.12,'sine',.018,500);setTimeout(()=>tone(base*1.22,.16,'sine',.016,420),125);}},2600);
+}
+function toggleSound(){
+ soundEnabled=!soundEnabled;
+ const b=document.getElementById('soundToggle');
+ b.textContent=soundEnabled?'🔊 소리 끄기':'🔇 소리 켜기';
+ if(soundEnabled){audioReady();startAmbience();sfxClick();}
+ else{if(ambienceTimer)clearInterval(ambienceTimer);ambienceTimer=null;if(masterGain)masterGain.gain.setTargetAtTime(0,audioCtx.currentTime,.08);}
+ if(soundEnabled&&masterGain)masterGain.gain.setTargetAtTime(.34,audioCtx.currentTime,.12);
+}
+document.getElementById('soundToggle').addEventListener('click',toggleSound);
 
 const scene=new THREE.Scene();
 scene.background=new THREE.Color(0x91bfd4);
@@ -245,7 +288,7 @@ makeVehicle('car',4,104,-1,4);makeVehicle('car',-4,-78,1,-4);
 document.getElementById('traffic').textContent='🚍 교통 '+vehicles.length+'대';
 
 const keys={};let vy=0,onGround=true,elapsed=0,trashCount=0,treeCount=0;
-addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='Space')e.preventDefault();if(e.code==='KeyE')interact()});
+addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='Space'){e.preventDefault();if(onGround)sfxJump()}if(e.code==='KeyE')interact()});
 addEventListener('keyup',e=>keys[e.code]=false);
 const playerRadius=.38,playerHeight=1.7;
 function playerBox(){const p=camera.position;return new THREE.Box3(new THREE.Vector3(p.x-playerRadius,p.y-playerHeight/2,p.z-playerRadius),new THREE.Vector3(p.x+playerRadius,p.y+playerHeight/2,p.z+playerRadius))}
@@ -257,6 +300,7 @@ function interact(){
  for(const t of targets)if(!t.userData.done){const d=camera.position.distanceTo(t.position.clone().add(new THREE.Vector3(0,.5,0)));if(d<best){best=d;found=t}}
  if(!found){toast('쓰레기나 빈 화단 가까이 다가가세요.');return}
  found.userData.done=true;
+ if(found.userData.kind==='trash')sfxCollect();else sfxPlant();
  if(found.userData.kind==='trash'){trashCount++;scene.remove(found)}else{treeCount++;scene.remove(found);makeTree(found.position.x,found.position.z,1.05)}
  const pct=Math.round((trashCount+treeCount)/16*100);
  document.getElementById('trashHud').textContent='🗑️ 쓰레기 '+trashCount+'/10';
@@ -328,7 +372,7 @@ function animate(){
   const fwd=new THREE.Vector3();camera.getWorldDirection(fwd);fwd.y=0;fwd.normalize();
   const right=new THREE.Vector3().crossVectors(fwd,new THREE.Vector3(0,1,0)).normalize();
   const moveVec=fwd.multiplyScalar(forward).add(right.multiplyScalar(strafe));
-  if(moveVec.lengthSq()>0){moveVec.normalize().multiplyScalar(7.4*dt);movePlayer(moveVec.x,moveVec.z)}
+  if(moveVec.lengthSq()>0){moveVec.normalize().multiplyScalar(7.4*dt);movePlayer(moveVec.x,moveVec.z);if(soundEnabled){stepTimer+=dt;if(stepTimer>.38){sfxStep();stepTimer=0}}}else stepTimer=0;
   if(keys.Space&&onGround){vy=7;onGround=false}
   vy-=18*dt;camera.position.y+=vy*dt;
   if(camera.position.y<=1.7){camera.position.y=1.7;vy=0;onGround=true}
