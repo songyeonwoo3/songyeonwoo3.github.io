@@ -39,23 +39,48 @@ function choose(key){if(s.done)return;const p=policies[key];if(s.money<p.cost)re
 if(s.year>5){finish();}else{ s.money+=190;s.happy-=2;s.pollution+=2;$("mission").textContent="정책이 적용됐습니다! 다음 해 예산 ₩190이 지급됐어요. 다음 정책을 신중하게 선택하세요.";}update();}
 function finish(){s.done=true;const sustainability=Math.round((s.happy+(100-s.pollution)+s.green+s.water)/4);$("end").style.display="block";$("end").innerHTML="<b>5년 도시 운영 완료!</b><p>지속가능성 점수: "+sustainability+"점</p><p>"+(sustainability>=75?"멋져요! 시민과 환경을 함께 생각하는 도시를 만들었어요.":sustainability>=50?"좋은 시도예요. 어떤 정책이 가장 큰 변화를 만들었는지 살펴보세요.":"도시 운영은 쉽지 않죠. 다른 정책 조합으로 다시 도전해 보세요.")+"</p><button class='btn' onclick='location.reload()'>새 도시로 다시 시작</button>";$("mission").textContent="도시의 5년 운영이 끝났습니다. 결과를 확인해 보세요.";$("log").textContent="정책 조합에 따라 도시 결과가 달라집니다.";}
 document.querySelectorAll(".action").forEach(b=>b.addEventListener("click",()=>choose(b.dataset.action)));
-function draw(){const c=$("city"),x=c.getContext("2d"),w=720,h=430;x.clearRect(0,0,w,h);
-let sky=x.createLinearGradient(0,0,0,280);sky.addColorStop(0,"#a9d7ed");sky.addColorStop(1,"#e5f0df");x.fillStyle=sky;x.fillRect(0,0,w,280);
-x.fillStyle="#f8d77b";x.beginPath();x.arc(620,65, thirty(),0,Math.PI*2);x.fill();
-function building(px,py,bw,bh,col,windows=true){x.fillStyle=col;x.fillRect(px,py,bw,bh);if(windows){x.fillStyle="#d9edf0";for(let yy=py+14;yy<py+bh-8;yy+=22)for(let xx=px+9;xx<px+bw-6;xx+=19)x.fillRect(xx,yy,8,10);}}
-building(55,125,75,140,"#8297a0");building(145,90,95,175,"#748c99");building(260,145,70,120,"#99a6a2");building(365,105,90,160,"#7f929a");building(485,140,80,125,"#8b9da1");building(585,105,78,160,"#718b98");
-x.fillStyle="#8cbb7a";x.fillRect(0,265,720,165);x.fillStyle="#687d82";x.fillRect(0,340,720,52);x.fillStyle="#f5e6a2";for(let i=0;i<720;i+=65)x.fillRect(i,364,35,4);
-x.fillStyle="#5caac3";x.fillRect(0,400,720,30);
-function tree(px,py,scale=1){x.fillStyle="#76553b";x.fillRect(px-4*scale,py,8*scale,24*scale);x.fillStyle="#34875a";x.beginPath();x.arc(px,py-7*scale,17*scale,0,Math.PI*2);x.fill();x.fillStyle="#61a96d";x.beginPath();x.arc(px-8*scale,py-13*scale,9*scale,0,Math.PI*2);x.fill();}
-let trees=4+Math.round(s.green/8);for(let i=0;i<trees;i++)tree(25+i*54,295+(i%2)*15,.85);
-for(let i=0;i<s.park;i++){tree(530+(i%3)*45,295+Math.floor(i/3)*30,1.1);}
-if(s.solar){for(let i=0;i<Math.min(s.solar,3);i++){x.fillStyle="#286b8c";x.fillRect(155+i*45,270,35,15);x.strokeStyle="#d9f3ff";x.strokeRect(155+i*45,270,35,15);}}
-if(s.bus){x.fillStyle="#f2c94c";x.fillRect(270,345,90,30);x.fillStyle="#d9f0f4";x.fillRect(280,350,20,12);x.fillRect(305,350,20,12);x.fillRect(330,350,20,12);x.fillStyle="#283d43";x.beginPath();x.arc(290,378,7,0,7);x.arc(340,378,7,0,7);x.fill();}
-if(s.clean){x.fillStyle="#3a9bc0";x.fillRect(0,400,720,30);x.fillStyle="#dff7ff";for(let i=0;i<5;i++){x.beginPath();x.arc(70+i*130,411,3,0,7);x.fill();}}
-if(s.recycle){x.fillStyle="#26794c";x.fillRect(640,280,34,45);x.fillStyle="white";x.font="bold 23px sans-serif";x.fillText("♻",644,311);}
-if(s.pollution>65){x.fillStyle="rgba(95,105,105,.18)";x.fillRect(0,0,720,270);x.fillStyle="#71817c";x.font="bold 20px sans-serif";x.fillText("SMOG",20,35);}
-x.fillStyle="#244a36";x.font="bold 16px sans-serif";x.fillText("GREEN CITY · YEAR "+(s.year>5?5:s.year),18,25);
-function thirty(){return 28}
+function draw(){
+const c=$("city"),x=c.getContext("2d"),w=720,h=430;
+x.clearRect(0,0,w,h);
+const rect=(px,py,bw,bh,col)=>{x.fillStyle=col;x.fillRect(px,py,bw,bh)};
+const line=(x1,y1,x2,y2,col,width=1)=>{x.strokeStyle=col;x.lineWidth=width;x.beginPath();x.moveTo(x1,y1);x.lineTo(x2,y2);x.stroke()};
+const circle=(px,py,r,col)=>{x.fillStyle=col;x.beginPath();x.arc(px,py,r,0,Math.PI*2);x.fill()};
+let sky=x.createLinearGradient(0,0,0,300);sky.addColorStop(0,"#78b9df");sky.addColorStop(.7,"#c8e3e8");sky.addColorStop(1,"#e8e8d2");rect(0,0,w,300,sky);
+circle(620,67,30,"#ffe7a0");circle(610,57,30,"rgba(255,255,255,.12)");
+function cloud(px,py,scale){circle(px,py,15*scale,"rgba(255,255,255,.8)");circle(px+17*scale,py-8*scale,20*scale,"rgba(255,255,255,.8)");circle(px+38*scale,py,14*scale,"rgba(255,255,255,.8)");rect(px-2*scale,py,43*scale,12*scale,"rgba(255,255,255,.8)");}
+cloud(90,65,.9);cloud(385,45,.65);
+rect(0,210,720,70,"#a8c5a7");
+for(let i=0;i<9;i++){let px=i*92-20;rect(px,195-(i%3)*15,55,85+(i%3)*15,"#8ba6a1");}
+function building(px,base,bw,bh,front,side,roof,seed){
+x.fillStyle="rgba(35,57,58,.16)";x.beginPath();x.ellipse(px+bw/2,base+5,bw*.72,9,0,0,Math.PI*2);x.fill();
+rect(px,base-bh,bw,bh,front);x.fillStyle=side;x.beginPath();x.moveTo(px+bw,base-bh);x.lineTo(px+bw+13,base-bh-9);x.lineTo(px+bw+13,base-9);x.lineTo(px+bw,base);x.fill();
+x.fillStyle=roof;x.beginPath();x.moveTo(px,base-bh);x.lineTo(px+13,base-bh-10);x.lineTo(px+bw+13,base-bh-10);x.lineTo(px+bw,base-bh);x.fill();
+for(let yy=base-bh+17;yy<base-12;yy+=23)for(let xx=px+9;xx<px+bw-5;xx+=18){rect(xx,yy,9,12,"#b9d8d8");rect(xx+1,yy+1,7,10,((xx+yy+seed)%3===0)?"#f8df9e":"#b5d5dc");}
+rect(px+bw*.42,base-31,13,31,"#344e50");
 }
-update();
+building(38,282,67,120,"#748e99","#526c77","#a5b5b6",1);
+building(123,282,90,166,"#829aa1","#58727b","#c1c8c1",2);
+building(239,282,64,105,"#a6b1a8","#718b84","#cbd0c4",3);
+building(330,282,94,145,"#708b96","#526d78","#aebfc0",4);
+building(448,282,72,116,"#9ba9a6","#6f8581","#c5c9bd",5);
+building(545,282,83,158,"#718b99","#506b79","#b6c4c3",6);
+rect(0,282,720,148,"#7eaa76");
+rect(0,340,720,62,"#454f50");
+rect(0,342,720,3,"#626b69");rect(0,397,720,3,"#626b69");
+for(let i=0;i<12;i++)rect(i*68+8,369,36,4,"#f3e6ad");
+rect(0,404,720,26,"#4c9ab0");line(0,408,720,408,"#a4d7d9",2);line(0,423,720,423,"#7fc1cf",2);
+function tree(px,py,scale=1){
+rect(px-3*scale,py,6*scale,17*scale,"#76553b");
+circle(px,py-8*scale,13*scale,"#286c48");circle(px-8*scale,py-12*scale,8*scale,"#3c8957");circle(px+8*scale,py-14*scale,8*scale,"#4b965e");
+}
+for(let i=0;i<5+Math.round(s.green/12);i++)tree(20+i*48,315+(i%2)*10,.9);
+for(let i=0;i<s.park;i++){tree(520+(i%3)*42,315+Math.floor(i/3)*24,1.15);circle(520+(i%3)*42,326+Math.floor(i/3)*24,2,"#f0d67a");}
+if(s.solar){for(let i=0;i<Math.min(s.solar,4);i++){let px=128+i*48;rect(px,265,37,4,"#42545a");x.fillStyle="#1d668b";x.beginPath();x.moveTo(px-2,264);x.lineTo(px+34,264);x.lineTo(px+39,279);x.lineTo(px+2,279);x.fill();line(px+8,265,px+12,279,"#9fd7e9");line(px+24,265,px+28,279,"#9fd7e9");}}
+if(s.bus){rect(268,349,106,29,"#e6bd43");rect(278,353,20,13,"#a7d6df");rect(303,353,20,13,"#a7d6df");rect(328,353,20,13,"#a7d6df");rect(353,353,12,13,"#a7d6df");circle(290,380,7,"#263b40");circle(350,380,7,"#263b40");circle(290,380,3,"#b9c3c0");circle(350,380,3,"#b9c3c0");}
+if(s.clean){rect(0,404,720,26,"#348eaa");for(let i=0;i<7;i++){line(i*115+15,414,i*115+45,414,"#b8e6e9",2);circle(i*115+60,419,2,"#d7f2ee");}}
+if(s.recycle){rect(647,295,27,37,"#26794c");rect(644,291,33,5,"#1d5c3b");x.fillStyle="#fff";x.font="bold 19px sans-serif";x.fillText("♻",649,320);}
+if(s.pollution>65){let haze=x.createLinearGradient(0,0,0,285);haze.addColorStop(0,"rgba(112,119,116,.34)");haze.addColorStop(1,"rgba(112,119,116,.02)");rect(0,0,720,285,haze);for(let i=0;i<5;i++)circle(100+i*135,150+(i%2)*25,35,"rgba(125,132,128,.10)");}
+x.fillStyle="#234b37";x.font="bold 15px sans-serif";x.fillText("GREEN CITY  /  YEAR "+Math.min(s.year,5),17,25);
+x.fillStyle="rgba(255,255,255,.9)";x.fillRect(15,38,170,24);x.fillStyle="#315b46";x.font="12px sans-serif";x.fillText("SUSTAINABLE URBAN PROJECT",23,54);
+}update();
 </script></body></html>
