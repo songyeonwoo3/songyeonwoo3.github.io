@@ -14,7 +14,6 @@
 </style>
 </head>
 <body>
-<div id="cover"><div id="card"><h1>SEOUL ECO CITY</h1><b>SDGs 7 · 11 · 13 | 지속가능한 서울 만들기</b><p>서울 도심을 직접 탐험하며 매연 시설과 쓰레기를 정화하고, 태양광 패널과 가로수를 설치하세요.<br><b>12개 미션을 완료해 지속가능성 지수 100%에 도전하세요!</b></p><p>이동 <b>W A S D</b> · 점프 <b>SPACE</b> · 상호작용 <b>E</b><br>마우스로 시점을 돌리세요. 건물과 시설은 통과할 수 없습니다.</p><button id="start">도시 입장하기</button><p style="font-size:12px;color:#9db7bd">Three.js CDN 사용 · 인터넷 연결 필요</p></div></div>
 <div id="hud"><div class="top"><div class="pill" id="clock">08:00</div><div class="pill green" id="score">🌱 지속가능성 0%</div><div class="pill" id="count">완료 0 / 12</div></div><div id="mission"><b class="green">SEOUL ECO MISSION</b><br>SDG 7 깨끗한 에너지 · SDG 11 지속가능한 도시 · SDG 13 기후 행동<div id="barbg"><div id="bar"></div></div><div id="tasks">정화 0/4 · 태양광 0/4 · 나무 0/4</div></div><div id="cross"></div><div id="hint">WASD 이동 · SPACE 점프 · 가까이 다가가 E 키</div><div id="toast"></div></div>
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js"}}
@@ -184,7 +183,7 @@ function addTarget(kind,x,z){
 [[-15,-77],[15,-25],[-15,36],[15,83]].forEach(p=>addTarget('solar',p[0],p[1]));
 [[-17,-36],[17,0],[-17,70],[17,-91]].forEach(p=>addTarget('tree',p[0],p[1]));
 
-const keys={};let velocityY=0,onGround=true,completed=0,elapsed=0,gameStarted=false;
+const keys={};let velocityY=0,onGround=true,completed=0,elapsed=0;
 addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='Space')e.preventDefault();if(e.code==='KeyE')interact()});
 addEventListener('keyup',e=>keys[e.code]=false);
 const playerRadius=.42,playerHeight=1.7;
@@ -253,13 +252,12 @@ function animate(){
   if(hit){camera.position.y=1.7;velocityY=0;onGround=true}
   let near=null,dist=4.2;
   for(const t of targets)if(!t.userData.done){const d=camera.position.distanceTo(t.position.clone().add(new THREE.Vector3(0,1,0)));if(d<dist){dist=d;near=t}}
-  document.getElementById('hint').textContent=near?'E 키: '+near.userData.label+' (상호작용)':'WASD 이동 · SPACE 점프 · 가까이 다가가 E 키';
+  document.getElementById('hint').textContent=near?'E 키: '+near.userData.label+' (상호작용)':'화면 클릭 후 마우스 시점 조작 · WASD 이동 · SPACE 점프 · E 상호작용';
  }
  renderer.render(scene,camera);
 }
 animate();
-document.getElementById('start').onclick=()=>{document.getElementById('cover').style.display='none';controls.lock();gameStarted=true};
-controls.addEventListener('unlock',()=>{if(gameStarted){document.getElementById('cover').style.display='flex';document.getElementById('start').textContent='계속하기'}});
+renderer.domElement.addEventListener('click',()=>{if(!controls.isLocked)controls.lock()});
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)});
 </script>
 </body>
