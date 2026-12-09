@@ -227,6 +227,17 @@ for(let i=0;i<4;i++){const car=new THREE.Group();const shell=new THREE.Mesh(new 
 }
 trainRoot.position.set(0,stationY-.1,-100);
 const trainInterior=new THREE.PointLight(0xffdfb0,2.2,26);trainInterior.position.set(0,stationY+1.4,0);scene.add(trainInterior);
+// Public stair access connects the right sidewalk to the underground metro platform.
+const stairMat=new THREE.MeshStandardMaterial({color:0x8b9293,roughness:.88});
+const stairWallMat=new THREE.MeshStandardMaterial({color:0x59656a,roughness:.9});
+const stairRamp=new THREE.Mesh(new THREE.BoxGeometry(16,.34,5.8),stairMat);
+stairRamp.position.set(16.5,-6,0);stairRamp.rotation.z=-Math.atan2(12,16);scene.add(stairRamp);
+for(const x of [8.3,24.7])box(.45,6.5,6.2,stairWallMat,x,-3.2,0);
+for(const z of [-3.1,3.1])box(16.4,6.5,.35,stairWallMat,16.5,-3.2,z);
+for(let i=0;i<16;i++){const x=24.1-i;const y=-(i+.5)*.75;box(1.05,.12,5.1,stairMat,x,y,0)}
+const stationSignMat=new THREE.MeshStandardMaterial({color:0x123c50,emissive:0x0b2836,emissiveIntensity:.5});
+box(4,.8,.18,stationSignMat,20,2.5,-3.45);
+function metroGround(x,z){if(x>=8.5&&x<=24.5&&Math.abs(z)<=2.9)return -(24.5-x)*.75;if(Math.abs(x)<=7.1&&Math.abs(z)<=75)return -11.8;return 0}
 const orbit=new OrbitControls(camera,renderer.domElement);orbit.enabled=false;orbit.target.set(0,0,0);orbit.enableDamping=true;
 const controls=new PointerLockControls(camera,renderer.domElement),keys={};let vy=0,onGround=true,elapsed=0,trashCount=0,treeCount=0,viewMode=0;const playerAvatar=new THREE.Group();scene.add(playerAvatar);
 const playerBody=makePedestrian(999);npcs.pop();scene.remove(playerBody.root);playerAvatar.add(playerBody.root);playerBody.root.position.set(0,0,0);playerAvatar.visible=false;
@@ -263,14 +274,14 @@ function update(dt){
   const move=forward.multiplyScalar(f).add(right.multiplyScalar(side));
   if(move.lengthSq()){move.normalize();playerAvatar.position.add(move.multiplyScalar(5.8*dt));playerAvatar.rotation.y=Math.atan2(-move.x,-move.z)}
   if(keys.Space&&onGround){vy=7;onGround=false}vy-=18*dt;playerAvatar.position.y=Math.max(0,playerAvatar.position.y+vy*dt);
-  if(playerAvatar.position.y===0){vy=0;onGround=true}
+  const playerFloor=metroGround(playerAvatar.position.x,playerAvatar.position.z);if(playerAvatar.position.y<playerFloor){playerAvatar.position.y=playerFloor;vy=0;onGround=true}
  }
  if(controls.isLocked){const f=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0),side=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0),forward=new THREE.Vector3();camera.getWorldDirection(forward);forward.y=0;forward.normalize();const right=new THREE.Vector3().crossVectors(forward,new THREE.Vector3(0,1,0)).normalize();const move=forward.multiplyScalar(f).add(right.multiplyScalar(side));if(move.lengthSq())controls.getObject().position.add(move.normalize().multiplyScalar(6.2*dt));
-  vy-=18*dt;camera.position.y+=vy*dt;if(camera.position.y<1.68){camera.position.y=1.68;vy=0;onGround=true}
+  vy-=18*dt;camera.position.y+=vy*dt;const floorY=metroGround(camera.position.x,camera.position.z)+1.68;if(camera.position.y<floorY){camera.position.y=floorY;vy=0;onGround=true}
   if(viewMode===1){playerAvatar.position.copy(controls.getObject().position);playerAvatar.rotation.y=camera.rotation.y;camera.position.y=1.68;}
   let near=null,dist=4;for(const t of targets)if(!t.userData.done){const d=camera.position.distanceTo(t.position);if(d<dist){dist=d;near=t}}
   $('hint').textContent=near?'E 키: '+(near.userData.kind==='trash'?'쓰레기 수거':'나무 심기'):'WASD/방향키 이동 · SPACE 점프 · E 상호작용 · V 시점 전환';
- }else if(viewMode===1){const p=playerAvatar.position;const offset=new THREE.Vector3(0,3.2,7).applyAxisAngle(new THREE.Vector3(0,1,0),playerAvatar.rotation.y);camera.position.lerp(new THREE.Vector3(p.x+offset.x,3.1,p.z+offset.z),.12);camera.lookAt(p.x,1.05,p.z);}
+ }else if(viewMode===1){const p=playerAvatar.position;const offset=new THREE.Vector3(0,3.2,7).applyAxisAngle(new THREE.Vector3(0,1,0),playerAvatar.rotation.y);camera.position.lerp(new THREE.Vector3(p.x+offset.x,metroGround(p.x,p.z)+3.1,p.z+offset.z),.12);camera.lookAt(p.x,metroGround(p.x,p.z)+1.05,p.z);}
  else if(viewMode===2)orbit.update();
 }function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.04);update(dt);composer.render()}
 renderer.domElement.addEventListener('click',()=>{if(viewMode===0&&!controls.isLocked)controls.lock()});
