@@ -232,12 +232,11 @@ const stairMat=new THREE.MeshStandardMaterial({color:0x8b9293,roughness:.88});
 const stairWallMat=new THREE.MeshStandardMaterial({color:0x59656a,roughness:.9});
 const stairRamp=new THREE.Mesh(new THREE.BoxGeometry(16,.34,5.8),stairMat);
 stairRamp.position.set(16.5,-6,0);stairRamp.rotation.z=-Math.atan2(12,16);scene.add(stairRamp);
-for(const x of [8.3,24.7])box(.45,6.5,6.2,stairWallMat,x,-3.2,0);
 for(const z of [-3.1,3.1])box(16.4,6.5,.35,stairWallMat,16.5,-3.2,z);
 for(let i=0;i<16;i++){const x=24.1-i;const y=-(i+.5)*.75;box(1.05,.12,5.1,stairMat,x,y,0)}
 const stationSignMat=new THREE.MeshStandardMaterial({color:0x123c50,emissive:0x0b2836,emissiveIntensity:.5});
 box(4,.8,.18,stationSignMat,20,2.5,-3.45);
-function metroGround(x,z){if(x>=8.5&&x<=24.5&&Math.abs(z)<=2.9)return -(24.5-x)*.75;if(Math.abs(x)<=7.1&&Math.abs(z)<=75)return -11.8;return 0}
+function metroGround(x,z){if(x>=8.5&&x<=24.5&&Math.abs(z)<=2.9)return -(24.5-x)*.75;if(Math.abs(x)<=9.1&&Math.abs(z)<=75)return -11.8;return 0}
 const orbit=new OrbitControls(camera,renderer.domElement);orbit.enabled=false;orbit.target.set(0,0,0);orbit.enableDamping=true;
 const controls=new PointerLockControls(camera,renderer.domElement),keys={};let vy=0,onGround=true,elapsed=0,trashCount=0,treeCount=0,viewMode=0;const playerAvatar=new THREE.Group();scene.add(playerAvatar);
 const playerBody=makePedestrian(999);npcs.pop();scene.remove(playerBody.root);playerAvatar.add(playerBody.root);playerBody.root.position.set(0,0,0);playerAvatar.visible=false;
