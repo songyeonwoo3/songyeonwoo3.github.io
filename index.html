@@ -12,6 +12,14 @@ main{width:min(1050px,calc(100% - 32px));margin:auto;padding:58px 0 42px}
 .mark{display:inline-block;padding:8px 14px;border:1px solid #416080;border-radius:999px;color:#a8d8ff;font-size:12px;letter-spacing:2px}
 h1{font-size:clamp(34px,7vw,66px);letter-spacing:-2px;margin:18px 0 8px;background:linear-gradient(90deg,#8feaff,#b4ffd9,#d2c4ff);-webkit-background-clip:text;background-clip:text;color:transparent}
 .sub{color:#b6c7dc;font-size:16px;margin:0}
+.welcome{min-height:68vh;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px}
+.welcome .symbol{font-size:clamp(64px,12vw,104px);filter:drop-shadow(0 8px 25px #64dfff55);margin-bottom:10px}
+.welcome h1{margin:10px 0;font-size:clamp(38px,8vw,72px)}
+.welcome p{color:#b6c7dc;font-size:16px;margin:8px 0 28px}
+.enter{border:0;border-radius:14px;padding:15px 36px;background:linear-gradient(90deg,#7ee6ff,#a8ffd2);color:#071b28;font-size:17px;font-weight:900;cursor:pointer;box-shadow:0 8px 30px #70e7ff33}
+.enter:hover{transform:translateY(-2px);filter:brightness(1.06)}
+#gamePage{display:none;animation:appear .45s ease}
+@keyframes appear{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
 .section-title{font-size:21px;margin:12px 0 18px}
 .games{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:18px}
 .game{display:flex;flex-direction:column;min-height:270px;padding:23px;border:1px solid #34516f;border-radius:22px;background:linear-gradient(145deg,#142944dd,#0c192beF);box-shadow:0 18px 50px #0004;transition:.2s}
@@ -25,11 +33,28 @@ footer{text-align:center;color:#71869f;font-size:12px;margin-top:34px}
 </style>
 </head>
 <body><main>
+<section class="welcome" id="welcome">
+<div class="symbol">🎮</div>
+<span class="mark">WELCOME TO MY GAME WORLD</span>
+<h1>송연우의 저장소</h1>
+<p>나만의 게임 공간에 오신 것을 환영합니다.</p>
+<button class="enter" id="enterButton" type="button">입장하기 →</button>
+</section>
+<section id="gamePage">
 <section class="hero"><span class="mark">PERSONAL GAME LIBRARY</span><h1>🎮 송연우의 저장소</h1><p class="sub">플레이하고 싶은 게임을 선택하세요!</p></section>
 <h2 class="section-title">게임 선택</h2>
 <section class="games">
 <article class="game"><div class="art">⚽</div><h2>REAL FOOTBALL</h2><p class="desc">프랑스와 아르헨티나의 축구 대결! 직접 선수를 움직이고 패스와 슛으로 골을 넣어 보세요.</p><a class="play" href="/football.html">축구 게임 플레이 →</a></article>
 <article class="game"><div class="art">✦</div><h2>NEON DEFENDER</h2><p class="desc">30초 동안 네온 표적을 맞혀 최고 점수에 도전하는 아케이드 게임입니다.</p><a class="play" href="/neon-defender.html">게임 플레이 →</a></article>
 </section>
+</section>
 <footer>© 송연우의 저장소 · 즐거운 게임 시간!</footer>
-</main></body></html>
+</main>
+<script>
+document.getElementById('enterButton').addEventListener('click',function(){
+ document.getElementById('welcome').style.display='none';
+ document.getElementById('gamePage').style.display='block';
+ window.scrollTo({top:0,behavior:'smooth'});
+});
+</script>
+</body></html>
