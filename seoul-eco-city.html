@@ -173,7 +173,7 @@ function createTraffic(gltf){
     const root=new THREE.Group();root.add(model);
     const dir=i<4?1:-1;root.position.set(lane,0,-112+(i%4)*52);root.rotation.y=dir>0?Math.PI:0;scene.add(root);
     const wheels=[];root.traverse(o=>{if(o.isMesh&&/wheel|tire|tyre|rim/i.test(o.name))wheels.push(o)});
-    vehicles.push({root,dir,lane,speed:8.5+(i%3),base:8.5+(i%3),wheels,underpass:i===1||i===5});
+    vehicles.push({root,dir,lane,speed:8.5+(i%3),base:8.5+(i%3),wheels,underpass:i===1||i===2});
   });
   $('traffic').textContent='🚘 차량 '+vehicles.length+'대 · 8차선';
 }
