@@ -28,6 +28,9 @@
 import * as THREE from 'three';
 import {PointerLockControls} from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/controls/PointerLockControls.js';
 import {RoomEnvironment} from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/environments/RoomEnvironment.js';
+import {GLTFLoader} from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/GLTFLoader.js';
+import {RGBELoader} from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/RGBELoader.js';
+import {clone as cloneSkeleton} from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/utils/SkeletonUtils.js';
 
 
 /* Procedural game audio: no external audio files required. */
@@ -90,7 +93,10 @@ document.body.appendChild(renderer.domElement);
 const pmrem=new THREE.PMREMGenerator(renderer);
 const envScene=new RoomEnvironment();
 scene.environment=pmrem.fromScene(envScene,.04).texture;
-envScene.dispose();pmrem.dispose();
+envScene.dispose();
+// Optional HDRI: upload this file to the repository at assets/studio.hdr.
+const rgbeLoader=new RGBELoader();
+rgbeLoader.load('assets/studio.hdr',hdr=>{hdr.mapping=THREE.EquirectangularReflectionMapping;const env=pmrem.fromEquirectangular(hdr);scene.environment=env.texture;hdr.dispose();},undefined,()=>console.info('HDRI not found; using built-in studio environment.'));
 
 const controls=new PointerLockControls(camera,renderer.domElement);
 const hemi=new THREE.HemisphereLight(0xcceaff,0x39443d,1.05);scene.add(hemi);
@@ -235,56 +241,78 @@ function marker(kind,x,z){
 [[-7,-14],[7,18],[-7,54],[7,-63],[-7,87],[7,-96],[-8,37],[8,-39],[-7,3],[7,70]].forEach(p=>marker('trash',p[0],p[1]));
 [[-17,-78],[17,-25],[-17,36],[17,83],[-17,65],[17,-91]].forEach(p=>marker('tree',p[0],p[1]));
 
-// Pedestrian crowd: 36 walkers, each with its own pace, route and simple avoidance.
+// High-quality animated pedestrians. Upload human_walking.glb to assets/models/.
+// The GLB should contain a rig and a Mixamo-style walking animation.
+const MODEL_ROOT='assets/models/';
+const gltfLoader=new GLTFLoader();
+const npcTemplatePromise=new Promise((resolve,reject)=>{
+ gltfLoader.load(MODEL_ROOT+'human_walking.glb',gltf=>resolve(gltf),undefined,reject);
+});
 const npcs=[];
-const skinM=[0xe2b995,0xb97d5b,0xf0c8a0,0x9b674c].map(c=>new THREE.MeshStandardMaterial({color:c,roughness:.86}));
-const clothes=[0x315c88,0x7d493e,0x426b50,0x494c62,0xb18b45,0xddddcf,0x334b50,0x8c647e].map(c=>new THREE.MeshStandardMaterial({color:c,roughness:.82}));
-const pantsM=[0x303944,0x4a5260,0x273b45,0x6a6254].map(c=>new THREE.MeshStandardMaterial({color:c,roughness:.9}));
-function makePerson(x,z,phase,side){
- const g=new THREE.Group();g.position.set(x,0,z);scene.add(g);
- const skin=skinM[Math.floor(Math.random()*skinM.length)],shirt=clothes[Math.floor(Math.random()*clothes.length)],pants=pantsM[Math.floor(Math.random()*pantsM.length)];
- function limb(parent,material,w,h,d,y){const pivot=new THREE.Group();pivot.position.y=y;parent.add(pivot);const mesh=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);mesh.position.y=-h/2;mesh.castShadow=true;mesh.receiveShadow=true;pivot.add(mesh);return pivot}
- const torso=new THREE.Mesh(new THREE.BoxGeometry(.48,.72,.28),shirt);torso.position.y=1.22;torso.castShadow=true;g.add(torso);
- const head=new THREE.Mesh(new THREE.SphereGeometry(.19,12,10),skin);head.position.y=1.78;head.castShadow=true;g.add(head);
- const hair=new THREE.Mesh(new THREE.SphereGeometry(.195,10,8,0,Math.PI*2,0,Math.PI*.55),new THREE.MeshStandardMaterial({color:[0x211d1a,0x45352c,0x171b20][Math.floor(Math.random()*3)]}));hair.position.y=1.84;g.add(hair);
- const leftArm=limb(g,shirt,.16,.62,.17,1.52),rightArm=limb(g,shirt,.16,.62,.17,1.52);leftArm.position.x=-.34;rightArm.position.x=.34;
- const leftLeg=limb(g,pants,.19,.72,.2,.9),rightLeg=limb(g,pants,.19,.72,.2,.9);leftLeg.position.x=-.14;rightLeg.position.x=.14;
- npcs.push({g,phase,leftArm,rightArm,leftLeg,rightLeg,side,speed:.75+Math.random()*.75,dir:Math.random()>.5?1:-1,turn:Math.random()*6.28,avoid:0});
+function fitModel(model,targetHeight=1.78){
+ const box=new THREE.Box3().setFromObject(model),size=box.getSize(new THREE.Vector3());
+ const scale=targetHeight/Math.max(size.y,.001);model.scale.multiplyScalar(scale);
+ const fitted=new THREE.Box3().setFromObject(model);model.position.y-=fitted.min.y;
+ model.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;if(o.material){o.material.roughness=Math.min(o.material.roughness??.8,.92);}}});
 }
-for(let i=0;i<36;i++){const side=i%2===0?-1:1;makePerson(side*(12.9+Math.random()*3.4),-110+Math.random()*220,Math.random()*6.28,side)}
-
-// Cars and buses use two lanes. The following AI reduces speed when another vehicle is ahead.
+function addPedestrian(template,gltf,x,z,phase,side){
+ const model=cloneSkeleton(template);fitModel(model,1.78);
+ const root=new THREE.Group();root.position.set(x,0,z);root.add(model);scene.add(root);
+ const mixer=new THREE.AnimationMixer(model);
+ const clips=gltf.animations||[];
+ const walk=clips.find(c=>/walk|walking/i.test(c.name))||clips[0];
+ if(walk){const action=mixer.clipAction(walk);action.reset().fadeIn(.25).play();}
+ npcs.push({g:root,mixer,phase,side,speed:.72+Math.random()*.62,dir:Math.random()>.5?1:-1});
+}
+npcTemplatePromise.then(gltf=>{
+ for(let i=0;i<26;i++){const side=i%2===0?-1:1;addPedestrian(gltf.scene,gltf,side*(12.8+Math.random()*3.8),-110+Math.random()*220,Math.random()*6.28,side);}
+}).catch(err=>{console.error('human_walking.glb failed to load:',err);toast('캐릭터 모델을 찾을 수 없어요. assets/models/human_walking.glb 파일을 확인하세요.');});
+// Branded GLB traffic. Upload all five files into assets/models/.
+// Each vehicle GLB should face its forward direction along local -Z.
+const vehicleFiles=['kia.glb','hyundai.glb','benz.glb','maserati.glb','bmw.glb'];
 const vehicles=[];
-const carColors=[0xe7e5df,0x253f5b,0x9c302b,0x687b82,0xd2ad55,0x262a30,0x4c8b75];
-function makeVehicle(type,x,z,dir,lane){
- const g=new THREE.Group();g.position.set(x,.12,z);scene.add(g);
- const bus=type==='bus',bodyColor=bus?0x1765b5:carColors[Math.floor(Math.random()*carColors.length)];
- const body=new THREE.Mesh(new THREE.BoxGeometry(bus?2.45:1.9,bus?2.25:1.05,bus?8:4.2),new THREE.MeshStandardMaterial({color:bodyColor,metalness:.28,roughness:.42}));
- body.position.y=bus?1.25:.72;body.castShadow=true;body.receiveShadow=true;g.add(body);
- const cabin=new THREE.Mesh(new THREE.BoxGeometry(bus?2.35:1.65,bus?1.05:.55,bus?5.3:2.1),new THREE.MeshStandardMaterial({color:0x23495d,metalness:.35,roughness:.2}));
- cabin.position.set(0,bus?2.0:1.35,bus?-.35:-.15);cabin.castShadow=true;g.add(cabin);
- if(bus){const stripe=new THREE.Mesh(new THREE.BoxGeometry(2.47,.28,7.8),new THREE.MeshStandardMaterial({color:0x9bd5e9}));stripe.position.y=1.08;g.add(stripe)}
- else{const roof=new THREE.Mesh(new THREE.BoxGeometry(.75,.15,.35),new THREE.MeshStandardMaterial({color:0x263f53}));roof.position.set(0,1.95,0);g.add(roof)}
+const vehicleModels=new Map();
+const vehicleLoadPromises=vehicleFiles.map(file=>new Promise(resolve=>{
+ gltfLoader.load(MODEL_ROOT+file,gltf=>{
+  vehicleModels.set(file,gltf);
+  resolve();
+ },undefined,err=>{console.warn(file+' could not be loaded:',err);resolve();});
+}));
+function addVehicle(file,x,z,dir,lane,index){
+ const root=new THREE.Group();root.position.set(x,.05,z);scene.add(root);
  const wheels=[];
- for(const sx of [-1,1])for(const sz of (bus?[-2.8,2.8]:[-1.35,1.35])){
-  const wh=new THREE.Mesh(new THREE.CylinderGeometry(.38,.38,.2,16),new THREE.MeshStandardMaterial({color:0x17191c,roughness:1}));
-  wh.rotation.z=Math.PI/2;wh.position.set(sx*(bus?1.18:.94),.42,sz);wh.castShadow=true;g.add(wh);wheels.push(wh);
+ const record={root,userData:{type:'car',brand:file.replace('.glb',''),dir,lane,baseSpeed:8.5+(index%3)*.7,speed:8.5,length:4.6,wheels}};
+ vehicles.push(record);
+ const gltf=vehicleModels.get(file);
+ if(gltf){
+  const model=cloneSkeleton(gltf.scene);
+  const box=new THREE.Box3().setFromObject(model),size=box.getSize(new THREE.Vector3());
+  const targetLength=4.7,scale=targetLength/Math.max(size.z,size.x,.001);
+  model.scale.setScalar(scale);
+  const fitted=new THREE.Box3().setFromObject(model);
+  model.position.y-=fitted.min.y;
+  model.position.x-=(fitted.min.x+fitted.max.x)/2;
+  model.position.z-=(fitted.min.z+fitted.max.z)/2;
+  model.traverse(o=>{
+   if(o.isMesh){o.castShadow=true;o.receiveShadow=true;if(o.material){o.material.metalness=Math.max(o.material.metalness??0,.35);o.material.roughness=Math.min(o.material.roughness??.6,.38);}}
+   if(o.isMesh&&/wheel|tire|tyre|바퀴/i.test(o.name))wheels.push(o);
+  });
+  root.add(model);
+  record.userData.length=Math.max(3.8,size.z*scale);
+  record.userData.model=model;
+ }else{
+  const fallback=new THREE.Mesh(new THREE.BoxGeometry(1.8,1.35,4.2),new THREE.MeshStandardMaterial({color:0x58636c,metalness:.35,roughness:.4}));
+  fallback.position.y=.7;fallback.castShadow=true;root.add(fallback);
  }
- const lamps=[],tailMats=[];
- for(const sx of [-1,1]){
-  const light=new THREE.SpotLight(0xfff0c7,0,34,.45,.5,1.5);
-  light.position.set(sx*(bus?.8:.65),bus?1.1:.85,-(bus?4.05:2.12));light.target.position.set(sx*.7,.4,-18);g.add(light);g.add(light.target);lamps.push(light);
-  const tail=new THREE.Mesh(new THREE.BoxGeometry(.25,.22,.08),new THREE.MeshStandardMaterial({color:0x8b1d17,emissive:0x000000}));
-  tail.position.set(sx*(bus?1:.78),bus?1:.75,bus?4.04:2.12);g.add(tail);tailMats.push(tail.material);
- }
- g.userData={type,dir,lane,baseSpeed:bus?7.2:10.2,speed:bus?7.2:10.2,wheels,lamps,tailMats,length:bus?8:4.2};
- vehicles.push(g);
 }
-makeVehicle('bus',-4,-100,1,-4);makeVehicle('bus',4,8,-1,4);
-makeVehicle('bus',-4,78,1,-4);
-makeVehicle('car',4,-62,-1,4);makeVehicle('car',-4,-30,1,-4);
-makeVehicle('car',4,48,-1,4);makeVehicle('car',-4,20,1,-4);
-makeVehicle('car',4,104,-1,4);makeVehicle('car',-4,-78,1,-4);
+Promise.all(vehicleLoadPromises).then(()=>{
+ // Two instances of each brand, staggered across the two traffic lanes.
+ vehicleFiles.forEach((file,i)=>{
+  addVehicle(file,i%2===0?-4:4,-108+i*21,i%2===0?1:-1,i%2===0?-4:4,i);
+  addVehicle(file,i%2===0?4:-4,105-i*22,i%2===0?-1:1,i%2===0?4:-4,i+1);
+ });
+ document.getElementById('traffic').textContent='🚘 교통 '+vehicles.length+'대';
+});
 document.getElementById('traffic').textContent='🚍 교통 '+vehicles.length+'대';
 
 const keys={};let vy=0,onGround=true,elapsed=0,trashCount=0,treeCount=0;
@@ -322,45 +350,34 @@ function updateDayNight(dt){
  lampList.forEach(o=>{o.light.intensity=n*2.1;o.bulb.material.emissive.setHex(0xffc66b);o.bulb.material.emissiveIntensity=n*2.5;o.bulb.material.color.setHex(n>.15?0xffe2a8:0x777777)});
  neon.forEach(o=>o.material.emissiveIntensity=.35+n*2.4);
  windowMaterials.forEach((m,i)=>m.emissiveIntensity=n*(i%4===0?.7:1.1));
- vehicles.forEach(v=>{v.userData.lamps.forEach(l=>l.intensity=n*3.2);v.userData.tailMats.forEach(m=>{m.emissive.setHex(0xff1a08);m.emissiveIntensity=n*1.7})});
+ // Vehicle headlights and brake-light materials are supplied by the imported GLB models.
 }
 function updateCrowd(dt){
  for(let i=0;i<npcs.length;i++){
-  const n=npcs[i],p=n.g.position;
-  let steer=0;
-  for(let j=0;j<npcs.length;j++){if(i===j)continue;const other=npcs[j].g.position,dx=p.x-other.x,dz=p.z-other.z,d2=dx*dx+dz*dz;if(d2<1.9&&d2>.001)steer+=Math.sign(dx||1)*(.9-d2*.35)}
-  n.turn+=steer*dt*1.6;
-  const laneCenter=n.side*14.8;
-  const targetX=laneCenter+Math.sin(elapsed*.23+n.phase)*1.15;
-  const dx=targetX-p.x;
-  p.x+=THREE.MathUtils.clamp(dx,-n.speed*dt,n.speed*dt)+steer*dt;
+  const n=npcs[i],p=n.g.position;let steer=0;
+  for(let j=0;j<npcs.length;j++){if(i===j)continue;const q=npcs[j].g.position,dx=p.x-q.x,dz=p.z-q.z,d2=dx*dx+dz*dz;if(d2<2.1&&d2>.001)steer+=Math.sign(dx||1)*(.8-d2*.28);}
+  const laneCenter=n.side*14.8,targetX=laneCenter+Math.sin(elapsed*.2+n.phase)*.8;
+  p.x+=THREE.MathUtils.clamp(targetX-p.x,-n.speed*dt,n.speed*dt)+steer*dt;
   p.z+=n.dir*n.speed*dt;
-  if(p.z>116){p.z=-116;n.dir=1}if(p.z< -116){p.z=116;n.dir=-1}
+  if(p.z>116){p.z=-116;n.dir=1;}if(p.z< -116){p.z=116;n.dir=-1;}
   n.g.rotation.y=n.dir>0?Math.PI:0;
-  const swing=Math.sin(elapsed*n.speed*5+n.phase)*.48;
-  n.leftArm.rotation.x=swing;n.rightArm.rotation.x=-swing;n.leftLeg.rotation.x=-swing;n.rightLeg.rotation.x=swing;
-  n.g.position.y=.035+Math.abs(Math.sin(elapsed*n.speed*5+n.phase))*.025;
+  n.mixer.update(dt);
  }
 }
 function updateTraffic(dt){
  for(const v of vehicles){
-  const u=v.userData,dir=u.dir;let desired=u.baseSpeed;
-  let nearest=Infinity;
+  const u=v.userData,dir=u.dir;let desired=u.baseSpeed,nearest=Infinity;
   for(const other of vehicles){if(other===v||other.userData.dir!==dir||other.userData.lane!==u.lane)continue;
-   const gap=(other.position.z-v.position.z)*dir;
+   const gap=(other.root.position.z-v.root.position.z)*dir;
    if(gap>0&&gap<nearest)nearest=gap;
   }
-  const safeGap=u.length*.5+3.2;
-  if(nearest<safeGap+8)desired=u.baseSpeed*THREE.MathUtils.clamp((nearest-safeGap)/8,0,1);
-  u.speed=THREE.MathUtils.damp(u.speed,desired,2.8,dt);
-  v.position.z+=dir*u.speed*dt;
-  if(v.position.z>128)v.position.z=-128;if(v.position.z< -128)v.position.z=128;
-  v.rotation.y=dir>0?Math.PI:0;
-  u.wheels.forEach(w=>w.rotation.x+=dt*dir*u.speed*1.25);
-  const dx=camera.position.x-v.position.x,dz=camera.position.z-v.position.z;
-  if(Math.abs(dx)<(u.type==='bus'?1.8:1.45)&&Math.abs(dz)<(u.type==='bus'?4.1:2.2)&&camera.position.y<3.1){
-   camera.position.x+=Math.sign(dx||1)*5*dt;camera.position.z+=-dir*3*dt;vy=Math.max(vy,2.2);onGround=false;
-  }
+  const safeGap=u.length*.5+3.4;
+  if(nearest<safeGap+9)desired=u.baseSpeed*THREE.MathUtils.clamp((nearest-safeGap)/9,0,1);
+  u.speed=THREE.MathUtils.damp(u.speed,desired,2.5,dt);
+  v.root.position.z+=dir*u.speed*dt;
+  if(v.root.position.z>128)v.root.position.z=-128;if(v.root.position.z< -128)v.root.position.z=128;
+  v.root.rotation.y=dir>0?Math.PI:0;
+  u.wheels.forEach(w=>{w.rotation.x+=dt*dir*u.speed*1.3;});
  }
 }
 const clock=new THREE.Clock();
