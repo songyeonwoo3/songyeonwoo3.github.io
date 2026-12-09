@@ -29,6 +29,7 @@
 import * as THREE from 'three';
 import {PointerLockControls} from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/controls/PointerLockControls.js';
 import {GLTFLoader} from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/GLTFLoader.js';
+import {DRACOLoader} from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/DRACOLoader.js';
 import {RGBELoader} from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/RGBELoader.js';
 import {RoomEnvironment} from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/environments/RoomEnvironment.js';
 import {clone as skeletonClone} from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/utils/SkeletonUtils.js';
@@ -48,8 +49,19 @@ renderer.physicallyCorrectLights=true;document.body.appendChild(renderer.domElem
 const composer=new EffectComposer(renderer);composer.addPass(new RenderPass(scene,camera));composer.addPass(new UnrealBloomPass(new THREE.Vector2(innerWidth,innerHeight),.32,.55,.82));composer.addPass(new OutputPass());
 const pmrem=new THREE.PMREMGenerator(renderer);const room=new RoomEnvironment();scene.environment=pmrem.fromScene(room,.04).texture;room.dispose();
 const loader=new GLTFLoader();
-const HDR_URL='https://cdn.jsdelivr.net/gh/mrdoob/three.js@r160/examples/textures/equirectangular/venice_sunset_1k.hdr';
-new RGBELoader().load(HDR_URL,hdr=>{hdr.mapping=THREE.EquirectangularReflectionMapping;const env=pmrem.fromEquirectangular(hdr);scene.environment=env.texture;scene.background=hdr;},undefined,e=>{console.warn('공식 HDRI 로드 실패, RoomEnvironment 사용',e)});
+const HDR_URL='https://threejs.org/examples/textures/equirectangular/pedestrian_overpass_1k.hdr';
+let hdrEnvironmentTarget=null;
+new RGBELoader().load(HDR_URL,hdr=>{
+  hdr.mapping=THREE.EquirectangularReflectionMapping;
+  hdrEnvironmentTarget=pmrem.fromEquirectangular(hdr);
+  scene.environment=hdrEnvironmentTarget.texture;
+  scene.background=hdr;
+  $('assetStatus').textContent='야외 HDR 환경맵 적용 중…';
+},undefined,e=>{
+  console.warn('HDRI CDN 로드 실패: RoomEnvironment 대체 사용',e);
+  scene.background=new THREE.Color(0x9bb8c7);
+  $('assetStatus').textContent='HDRI 연결 실패 · 기본 환경 조명 사용';
+});
 const hemi=new THREE.HemisphereLight(0xcce7ff,0x373c36,.8);scene.add(hemi);
 const sun=new THREE.DirectionalLight(0xffe4c2,3.1);sun.position.set(-35,75,30);sun.castShadow=true;sun.shadow.mapSize.set(4096,4096);sun.shadow.camera.left=-125;sun.shadow.camera.right=125;sun.shadow.camera.top=145;sun.shadow.camera.bottom=-145;sun.shadow.camera.near=1;sun.shadow.camera.far=260;sun.shadow.bias=-.00012;sun.shadow.normalBias=.018;scene.add(sun);
 scene.add(new THREE.AmbientLight(0x8ca6c5,.18));
@@ -97,74 +109,139 @@ function addTarget(kind,x,z){const g=new THREE.Group();g.position.set(x,0,z);g.u
 [[-7,-14],[7,18],[-7,54],[7,-63],[-7,87],[7,-96],[-8,37],[8,-39],[-7,3],[7,70]].forEach(p=>addTarget('trash',...p));
 [[-17,-78],[17,-25],[-17,36],[17,83],[-17,65],[17,-91]].forEach(p=>addTarget('tree',...p));
 
-const PERSON_URL='https://cdn.jsdelivr.net/gh/mrdoob/three.js@r160/examples/models/gltf/Soldier.glb';
-const CAR_ASSETS={
-  concept:'https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/CarConcept/glTF-Binary/CarConcept.glb',
-  clearcoat:'https://raw.githubusercontent.com/KhronosGroup/glTF-Sample-Assets/main/Models/ClearCoatCarPaint/glTF-Binary/ClearCoatCarPaint.glb'
-};
+const PERSON_URLS=[
+  {name:'Michelle',url:'https://threejs.org/examples/models/gltf/Michelle.glb'},
+  {name:'Soldier',url:'https://threejs.org/examples/models/gltf/Soldier.glb'}
+];
+const FERRARI_URL='https://threejs.org/examples/models/gltf/ferrari.glb';
+const DRACO_PATH='https://www.gstatic.com/draco/versioned/decoders/1.5.6/';
+const dracoLoader=new DRACOLoader();
+dracoLoader.setDecoderPath(DRACO_PATH);
+dracoLoader.preload();
+loader.setDRACOLoader(dracoLoader);
 const npcs=[],vehicles=[],mixers=[];
-function centerAndScale(model,targetHeight){const b=new THREE.Box3().setFromObject(model),size=b.getSize(new THREE.Vector3());const s=targetHeight/Math.max(size.y,.001);model.scale.multiplyScalar(s);const fit=new THREE.Box3().setFromObject(model);model.position.y-=fit.min.y;model.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}})}
+function centerAndScale(model,targetHeight){
+  const b=new THREE.Box3().setFromObject(model),size=b.getSize(new THREE.Vector3());
+  const scale=targetHeight/Math.max(size.y,.001);model.scale.multiplyScalar(scale);
+  const fit=new THREE.Box3().setFromObject(model);model.position.y-=fit.min.y;
+  model.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});
+}
+function chooseWalkClip(gltf){
+  return gltf.animations.find(a=>/walk|walking/i.test(a.name))
+    ||gltf.animations.find(a=>/run|running/i.test(a.name))
+    ||gltf.animations[0]
+    ||null;
+}
+function addPedestrianCrowd(gltf,personName){
+  const clip=chooseWalkClip(gltf);
+  for(let i=0;i<14;i++){
+    const model=skeletonClone(gltf.scene);centerAndScale(model,personName==='Michelle'?1.68:1.76);
+    const root=new THREE.Group();root.add(model);
+    const side=i%2?1:-1,dir=Math.random()>.5?1:-1;
+    root.position.set(side*(13.2+Math.random()*5),0,-115+Math.random()*230);
+    root.rotation.y=dir>0?0:Math.PI;scene.add(root);
+    if(clip){const mixer=new THREE.AnimationMixer(model);mixer.clipAction(clip).play();mixers.push(mixer);}
+    npcs.push({root,side,dir,speed:.55+Math.random()*.45,personName});
+  }
+}
 function loadPedestrians(){
-  loader.load(PERSON_URL,gltf=>{
-    const clip=gltf.animations.find(a=>/^walk$/i.test(a.name))||gltf.animations.find(a=>/walk/i.test(a.name));
-    if(!clip){$('assetStatus').textContent='Soldier 모델에서 걷기 애니메이션을 찾지 못했습니다.';return}
-    for(let i=0;i<28;i++){
-      const model=skeletonClone(gltf.scene);centerAndScale(model,1.76);
-      const root=new THREE.Group();root.add(model);
-      const side=i%2?1:-1,dir=Math.random()>.5?1:-1;
-      root.position.set(side*(13.2+Math.random()*5),0,-115+Math.random()*230);
-      root.rotation.y=dir>0?0:Math.PI;scene.add(root);
-      const mixer=new THREE.AnimationMixer(model),action=mixer.clipAction(clip);action.play();mixers.push(mixer);
-      npcs.push({root,side,dir,speed:.65+Math.random()*.5});
-    }
-    $('assetStatus').textContent='공식 Soldier 3D 캐릭터 28명 · Walk 애니메이션 적용';
-  },undefined,e=>{$('assetStatus').textContent='공식 캐릭터 CDN 로드 실패';console.error(e)});
+  let completed=0;const loaded=[];
+  PERSON_URLS.forEach(person=>{
+    loader.load(person.url,gltf=>{
+      loaded.push({person,gltf});
+      if(++completed===PERSON_URLS.length){
+        loaded.forEach(item=>addPedestrianCrowd(item.gltf,item.person.name));
+        $('assetStatus').textContent='Michelle · Soldier 캐릭터 로드 완료 · 거리 보행자 '+npcs.length+'명';
+      }
+    },undefined,error=>{
+      console.error(person.name+' 캐릭터 CDN 로드 실패',error);
+      if(++completed===PERSON_URLS.length){
+        loaded.forEach(item=>addPedestrianCrowd(item.gltf,item.person.name));
+        $('assetStatus').textContent=loaded.length
+          ?'일부 캐릭터만 로드됨 · 보행자 '+npcs.length+'명'
+          :'캐릭터 CDN 연결 실패 · 게임은 계속 실행됩니다';
+      }
+    });
+  });
+}
+function setFerrariBodyPaint(model,color){
+  const meshes=[];
+  model.traverse(o=>{if(o.isMesh){
+    const n=(o.name+' '+(Array.isArray(o.material)?o.material.map(m=>m.name).join(' '):(o.material?.name||''))).toLowerCase();
+    if(/body|paint|car.?body/.test(n))meshes.push(o);
+  }});
+  if(!meshes.length){
+    let largest=null,largestVolume=-1;
+    model.traverse(o=>{if(o.isMesh&&o.geometry){
+      if(!o.geometry.boundingBox)o.geometry.computeBoundingBox();
+      const box=o.geometry.boundingBox;if(!box)return;
+      const size=box.getSize(new THREE.Vector3()),volume=size.x*size.y*size.z;
+      if(volume>largestVolume){largest=o;largestVolume=volume;}
+    }});
+    if(largest)meshes.push(largest);
+  }
+  meshes.forEach(mesh=>{
+    const paint=material=>{
+      const m=material.clone();
+      if(m.color)m.color.setHex(color);
+      if(m.isMeshPhysicalMaterial||m.isMeshStandardMaterial){m.metalness=Math.max(m.metalness||0,.35);m.roughness=Math.min(m.roughness||.35,.3);m.clearcoat=1;m.clearcoatRoughness=.08;m.envMapIntensity=1.8;}
+      return m;
+    };
+    mesh.material=Array.isArray(mesh.material)?mesh.material.map(paint):paint(mesh.material);
+  });
 }
 function loadCars(){
-  const entries=Object.entries(CAR_ASSETS);let loaded=0;const templates={};
-  entries.forEach(([key,url])=>loader.load(url,gltf=>{
-    templates[key]=gltf;if(++loaded===entries.length)spawnCars(templates);
-  },undefined,e=>{
-    console.error('차량 CDN 로드 실패:',key,e);if(++loaded===entries.length)spawnCars(templates);
-  }));
+  loader.load(FERRARI_URL,gltf=>{
+    spawnFerrariFleet(gltf);
+    $('assetStatus').textContent+=' · Ferrari 458 GLB 차량 '+vehicles.length+'대 로드';
+    $('traffic').textContent='🏎️ Ferrari 차량 '+vehicles.length+'대';
+  },undefined,error=>{
+    console.error('Ferrari GLB / Draco 로드 실패',error);
+    $('traffic').textContent='차량 CDN 연결 실패';
+    $('assetStatus').textContent='Ferrari 모델 로드 실패 · 보행자와 게임은 계속 실행됩니다';
+    spawnFallbackCars();
+  });
 }
-function spawnCars(templates){
+function spawnFerrariFleet(gltf){
+  const colors=[0xd71920,0x17191d,0xf2f2ef,0x9ba3ad,0x164b9a,0x7b1820];
   const fleet=[
-    {asset:'concept',paint:0xffffff,lane:-4.2,z:-112,dir:1},
-    {asset:'clearcoat',paint:0xffffff,lane:4.2,z:112,dir:-1},
-    {asset:'concept',paint:0xdce6f2,lane:-4.2,z:-48,dir:1},
-    {asset:'clearcoat',paint:0xeeeeee,lane:4.2,z:48,dir:-1},
-    {asset:'concept',paint:0xc8d0d8,lane:-4.2,z:18,dir:1}
+    {lane:-4.2,z:-112,dir:1},{lane:4.2,z:112,dir:-1},
+    {lane:-4.2,z:-48,dir:1},{lane:4.2,z:48,dir:-1},
+    {lane:-4.2,z:18,dir:1},{lane:4.2,z:-18,dir:-1}
   ];
   fleet.forEach((cfg,i)=>{
-    const gltf=templates[cfg.asset];if(!gltf)return;
     const model=skeletonClone(gltf.scene);
     const bounds=new THREE.Box3().setFromObject(model),size=bounds.getSize(new THREE.Vector3());
-    const length=Math.max(size.x,size.z);model.scale.multiplyScalar(4.9/Math.max(length,.001));
+    const longest=Math.max(size.x,size.z);
+    model.scale.multiplyScalar(4.9/Math.max(longest,.001));
     const scaled=new THREE.Box3().setFromObject(model);
     model.position.y-=scaled.min.y;
     model.position.x-=(scaled.min.x+scaled.max.x)/2;
     model.position.z-=(scaled.min.z+scaled.max.z)/2;
-    model.traverse(o=>{
-      if(!o.isMesh)return;o.castShadow=true;o.receiveShadow=true;
-      const apply=m=>{
-        if(!m||!m.isMeshStandardMaterial)return m;
-        return new THREE.MeshPhysicalMaterial({
-          color:cfg.paint,map:m.map,normalMap:m.normalMap,roughness:Math.min(m.roughness??.4,.3),
-          metalness:Math.max(m.metalness??.25,.45),envMapIntensity:1.7,clearcoat:1,clearcoatRoughness:.08,
-          metalnessMap:m.metalnessMap,roughnessMap:m.roughnessMap,aoMap:m.aoMap,aoMapIntensity:m.aoMapIntensity??1
-        });
-      };
-      o.material=Array.isArray(o.material)?o.material.map(apply):apply(o.material);
-    });
-    const root=new THREE.Group();root.add(model);root.position.set(cfg.lane,.06,cfg.z);
-    root.rotation.y=cfg.dir>0?Math.PI:0;scene.add(root);
+    setFerrariBodyPaint(model,colors[i%colors.length]);
+    model.traverse(o=>{if(o.isMesh){o.castShadow=true;o.receiveShadow=true;}});
+    const root=new THREE.Group();root.add(model);
+    root.position.set(cfg.lane,.06,cfg.z);
+    root.rotation.y=cfg.dir>0?Math.PI:0;
+    scene.add(root);
     const wheels=[];root.traverse(o=>{if(o.isMesh&&/wheel|tire|tyre|rim/i.test(o.name))wheels.push(o)});
-    vehicles.push({root,dir:cfg.dir,lane:cfg.lane,speed:7.5+i%3,base:7.5+i%3,length:4.8,wheels,brand:cfg.asset});
+    vehicles.push({root,dir:cfg.dir,lane:cfg.lane,speed:7.5+i%3,base:7.5+i%3,length:4.9,wheels,brand:'Ferrari 458'});
   });
-  $('traffic').textContent='🚘 차량 '+vehicles.length+'대';
-  if(vehicles.length===0)$('traffic').textContent='차량 CDN 연결 실패';
-  if(vehicles.length)$('assetStatus').textContent+=' · Khronos 차량 모델 '+vehicles.length+'대 로드';
+}
+function spawnFallbackCars(){
+  const bodyColors=[0xd71920,0x17191d,0xf2f2ef,0x9ba3ad,0x164b9a];
+  for(let i=0;i<5;i++){
+    const root=new THREE.Group(),paint=new THREE.MeshPhysicalMaterial({color:bodyColors[i],metalness:.55,roughness:.24,clearcoat:1});
+    const lower=new THREE.Mesh(new THREE.BoxGeometry(2.05,.55,4.3),paint);lower.position.y=.62;root.add(lower);
+    const cabin=new THREE.Mesh(new THREE.BoxGeometry(1.65,.62,2.15),new THREE.MeshPhysicalMaterial({color:0x17232c,metalness:.3,roughness:.18,clearcoat:.8}));cabin.position.set(0,1.15,-.1);root.add(cabin);
+    const rubber=new THREE.MeshStandardMaterial({color:0x151515,roughness:.9});
+    for(const x of [-.94,.94])for(const z of [-1.35,1.35]){
+      const wheel=new THREE.Mesh(new THREE.CylinderGeometry(.34,.34,.2,18),rubber);wheel.rotation.z=Math.PI/2;wheel.position.set(x,.38,z);root.add(wheel);
+    }
+    const dir=i%2? -1:1,lane=i%2?4.2:-4.2;
+    root.position.set(lane,.05,-100+i*42);root.rotation.y=dir>0?Math.PI:0;scene.add(root);
+    vehicles.push({root,dir,lane,speed:7+i%3,base:7+i%3,length:4.5,wheels:[],brand:'fallback'});
+  }
 }
 loadPedestrians();loadCars();
 
@@ -174,7 +251,7 @@ function interact(){if(!controls.isLocked)return;let best=3.8,target=null;for(co
 const audio={ctx:null,on:false};function beep(f,d){if(!audio.on)return;if(!audio.ctx)audio.ctx=new AudioContext();const o=audio.ctx.createOscillator(),g=audio.ctx.createGain();o.frequency.value=f;g.gain.setValueAtTime(.05,audio.ctx.currentTime);g.gain.exponentialRampToValueAtTime(.001,audio.ctx.currentTime+d);o.connect(g);g.connect(audio.ctx.destination);o.start();o.stop(audio.ctx.currentTime+d)}
 $('sound').onclick=()=>{audio.on=!audio.on;$('sound').textContent=audio.on?'🔊 소리 끄기':'🔇 소리 켜기';if(audio.on){if(!audio.ctx)audio.ctx=new AudioContext();audio.ctx.resume();beep(660,.12)}};
 const clock=new THREE.Clock();
-function update(dt){elapsed+=dt;const cycle=(elapsed/520)%1,h=(6+cycle*24)%24,hh=Math.floor(h),mm=Math.floor((h-hh)*60);$('clock').textContent='🕒 '+String(hh).padStart(2,'0')+':'+String(mm).padStart(2,'0');const angle=cycle*Math.PI*2-Math.PI/2,day=THREE.MathUtils.smoothstep(Math.sin(angle),-.18,.3),night=1-day;sun.position.set(Math.cos(angle)*85,Math.max(8,Math.sin(angle)*100),32);sun.intensity=.35+day*2.8;hemi.intensity=.3+day*.75;lamps.forEach(l=>l.intensity=night*2.3);const sky=new THREE.Color(0x8dbbd3).lerp(new THREE.Color(0xe7a17d),Math.max(0,1-Math.abs(Math.sin(angle))*4)*.6).lerp(new THREE.Color(0x081526),night*.94);scene.background.copy(sky);scene.fog.color.copy(sky);
+function update(dt){elapsed+=dt;const cycle=(elapsed/520)%1,h=(6+cycle*24)%24,hh=Math.floor(h),mm=Math.floor((h-hh)*60);$('clock').textContent='🕒 '+String(hh).padStart(2,'0')+':'+String(mm).padStart(2,'0');const angle=cycle*Math.PI*2-Math.PI/2,day=THREE.MathUtils.smoothstep(Math.sin(angle),-.18,.3),night=1-day;sun.position.set(Math.cos(angle)*85,Math.max(8,Math.sin(angle)*100),32);sun.intensity=.35+day*2.8;hemi.intensity=.3+day*.75;lamps.forEach(l=>l.intensity=night*2.3);const sky=new THREE.Color(0x8dbbd3).lerp(new THREE.Color(0xe7a17d),Math.max(0,1-Math.abs(Math.sin(angle))*4)*.6).lerp(new THREE.Color(0x081526),night*.94);if(scene.background&&scene.background.isColor)scene.background.copy(sky);scene.fog.color.copy(sky);
  for(const n of npcs){n.root.position.z+=n.dir*n.speed*dt;if(n.root.position.z>120)n.root.position.z=-120;if(n.root.position.z< -120)n.root.position.z=120;n.root.rotation.y=n.dir>0?Math.PI:0}
  for(const v of vehicles){let desired=v.base,nearest=Infinity;for(const other of vehicles){if(other===v||other.dir!==v.dir||other.lane!==v.lane)continue;const gap=(other.root.position.z-v.root.position.z)*v.dir;if(gap>0&&gap<nearest)nearest=gap}if(nearest<13)desired*=THREE.MathUtils.clamp((nearest-5)/8,0,1);v.speed=THREE.MathUtils.damp(v.speed,desired,2.4,dt);v.root.position.z+=v.dir*v.speed*dt;if(v.root.position.z>130)v.root.position.z=-130;if(v.root.position.z< -130)v.root.position.z=130;v.wheels.forEach(w=>w.rotation.x+=dt*v.speed*v.dir*1.4)}
  mixers.forEach(m=>m.update(dt));
