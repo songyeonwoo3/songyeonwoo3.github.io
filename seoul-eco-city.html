@@ -452,7 +452,7 @@ expansionStyle.textContent=`
 `;
 document.head.appendChild(expansionStyle);
 const garageToggle=document.createElement('button');garageToggle.id='garageToggle';garageToggle.textContent='🚘 차량 소환';document.body.appendChild(garageToggle);
-const garage=document.createElement('div');garage.id='garage';garage.innerHTML='<h3>한국형 차량 차고</h3><div id="garageButtons"></div><small>단축키 1~6 · 가까이서 F 탑승<br>Y: 시점 전환 · E: 상호작용</small>';document.body.appendChild(garage);
+const garage=document.createElement('div');garage.id='garage';garage.innerHTML='<h3>한국형 차량 차고</h3><div id="garageButtons"></div><small>단축키 1~6 · 가까이서 F 탑승<br>Y: 시점 전환 · E: 상호작용</small>';document.body.appendChild(garage);garage.style.display='block';
 garageToggle.onclick=()=>garage.style.display=garage.style.display==='none'?'block':'none';
 const vehicleCatalog=[
  {name:'중형 세단',color:0xd9dde1,w:1.9,l:4.6,type:'sedan'},
