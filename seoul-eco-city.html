@@ -293,12 +293,8 @@ function metroGround(x,z){if(Math.abs(z)<=6.8&&Math.abs(x)<=115){if(Math.abs(x)>
 const orbit=new OrbitControls(camera,renderer.domElement);orbit.enabled=false;orbit.target.set(0,0,0);orbit.enableDamping=true;
 const controls=new PointerLockControls(camera,renderer.domElement),keys={};let vy=0,onGround=true,elapsed=0,trashCount=0,treeCount=0,viewMode=0;const playerAvatar=new THREE.Group();scene.add(playerAvatar);
 const playerBody=makePedestrian(999);npcs.pop();scene.remove(playerBody.root);playerAvatar.add(playerBody.root);playerBody.root.position.set(0,0,0);playerAvatar.visible=false;
-function setViewMode(next){if(driving){toast('운전 중에는 시점 전환을 사용할 수 없습니다. F키로 하차하세요.');return;}viewMode=(next+3)%3;if(controls.isLocked)controls.unlock();orbit.enabled=viewMode===2;playerAvatar.visible=viewMode===1;
-  if(viewMode===0){camera.position.set(0,1.68,96);$('viewToggle').textContent='시점: 1인칭';toast('1인칭 걷기 모드 · 화면을 클릭해 마우스 조작')}
-  else if(viewMode===1){playerAvatar.position.set(camera.position.x,0,camera.position.z);$('viewToggle').textContent='시점: 3인칭';toast('3인칭 플레이어 모드 · WASD로 이동')}
-  else{camera.position.set(58,42,82);orbit.target.set(0,0,0);orbit.update();$('viewToggle').textContent='시점: 자유 시점';toast('자유 시점 · 마우스로 회전 및 확대')}
-}
-$('viewToggle').onclick=()=>setViewMode(viewMode+1);
+function setViewMode(){if(metroRiding)return;if(driving){carViewMode=1-carViewMode;$('viewToggle').textContent=carViewMode===0?'차량: 운전석':'차량: 후방';toast(carViewMode===0?'운전석 1인칭 시점':'차량 후방 추적 시점');return;}viewMode=1-viewMode;if(controls.isLocked)controls.unlock();orbit.enabled=false;playerAvatar.visible=viewMode===1;if(viewMode===0){$('viewToggle').textContent='시점: 1인칭';toast('1인칭 도보 시점');}else{playerAvatar.position.set(camera.position.x,metroGround(camera.position.x,camera.position.z),camera.position.z);$('viewToggle').textContent='시점: 3인칭';toast('3인칭 백뷰 시점');}}
+$('viewToggle').onclick=()=>setViewMode();
 function summonCar(){
   if(driving)return;
   if(!playerCar){toast('자동차를 불러오는 중입니다. 잠시 후 다시 눌러 주세요.');return;}
@@ -332,11 +328,11 @@ function toggleCar(){
   const d=getWalkPosition().distanceTo(playerCar.root.position);
   if(d>4.2){toast('자동차 가까이 이동하세요.');return;}
   if(controls.isLocked)controls.unlock();
-  driving=true;carSpeed=0;playerAvatar.visible=false;
+  driving=true;carSpeed=0;carViewMode=1;playerAvatar.visible=false;
   $('hint').textContent='운전 중 · WASD/방향키 주행 · F 하차';
   toast('전기차에 탑승했습니다!');
 }
-addEventListener('keydown',e=>{if(e.repeat)return;keys[e.code]=true;if(e.code==='Space')e.preventDefault();if(e.code==='KeyE')interact();if(e.code==='KeyV')summonCar();if(e.code==='KeyF')toggleCar()});addEventListener('keyup',e=>keys[e.code]=false);
+addEventListener('keydown',e=>{if(e.repeat)return;keys[e.code]=true;if(e.code==='Space')e.preventDefault();if(e.code==='KeyE')interact();if(e.code==='KeyV')summonCar();if(e.code==='KeyF'){if(metroRiding)toggleMetroRide();else toggleCar()}if(e.code==='KeyY')setViewMode()});addEventListener('keyup',e=>keys[e.code]=false);
 function getWalkPosition(){return viewMode===1?playerAvatar.position:camera.position;}
 function interact(){if(driving)return;if(viewMode===0&&!controls.isLocked)return;const walkPos=getWalkPosition();let best=3.8,target=null;for(const t of targets)if(!t.userData.done){const d=walkPos.distanceTo(t.position);if(d<best){best=d;target=t}}if(!target){toast('목표물 가까이 다가가세요.');return}target.userData.done=true;const kind=target.userData.kind;scene.remove(target);if(kind==='trash')trashCount++;else{treeCount++;makeTree(target.position.x,target.position.z)}const pct=Math.round((trashCount+treeCount)/16*100);$('trashHud').textContent='🗑️ '+trashCount+'/10';$('treeHud').textContent='🌳 '+treeCount+'/6';$('score').textContent='🌱 '+pct+'%';$('bar').style.width=pct+'%';$('tasks').textContent='쓰레기 수거 '+trashCount+'/10 · 나무 심기 '+treeCount+'/6';toast(kind==='trash'?'쓰레기를 수거했어요!':'나무를 심었어요!')}
 const audio={ctx:null,on:false};function beep(f,d){if(!audio.on)return;if(!audio.ctx)audio.ctx=new AudioContext();const o=audio.ctx.createOscillator(),g=audio.ctx.createGain();o.frequency.value=f;g.gain.setValueAtTime(.05,audio.ctx.currentTime);g.gain.exponentialRampToValueAtTime(.001,audio.ctx.currentTime+d);o.connect(g);g.connect(audio.ctx.destination);o.start();o.stop(audio.ctx.currentTime+d)}
@@ -357,7 +353,7 @@ function update(dt){
   if(v.underpass){const z=v.root.position.z,depth=(z> -65&&z< -37)?THREE.MathUtils.mapLinear(z,-65,-37,0,-4.6):(z>=-37&&z<=37)?-4.6:(z>37&&z<65)?THREE.MathUtils.mapLinear(z,37,65,-4.6,0):0;v.root.position.y=depth;}
   v.wheels.forEach(w=>w.rotation.x+=dt*v.speed*v.dir*1.4);}
  const trainTravel=(Math.sin(elapsed*.16)*70);trainRoot.position.z=-trainTravel;trainRoot.children.forEach((car,i)=>{car.position.z=-i*13.4});
- if(viewMode===1&&!driving){
+ if(viewMode===1&&!driving&&!metroRiding){
   const f=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0),side=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0);
   const forward=new THREE.Vector3(0,0,-1).applyAxisAngle(new THREE.Vector3(0,1,0),playerAvatar.rotation.y);
   const right=new THREE.Vector3().crossVectors(forward,new THREE.Vector3(0,1,0)).normalize();
@@ -366,7 +362,7 @@ function update(dt){
   if(keys.Space&&onGround){vy=7;onGround=false}vy-=18*dt;playerAvatar.position.y=Math.max(0,playerAvatar.position.y+vy*dt);
   const playerFloor=metroGround(playerAvatar.position.x,playerAvatar.position.z);if(playerAvatar.position.y<playerFloor){playerAvatar.position.y=playerFloor;vy=0;onGround=true}
  }
- if(controls.isLocked&&!driving){const f=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0),side=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0),forward=new THREE.Vector3();camera.getWorldDirection(forward);forward.y=0;forward.normalize();const right=new THREE.Vector3().crossVectors(forward,new THREE.Vector3(0,1,0)).normalize();const move=forward.multiplyScalar(f).add(right.multiplyScalar(side));if(move.lengthSq())controls.getObject().position.add(move.normalize().multiplyScalar(6.2*dt));
+ if(controls.isLocked&&!driving&&!metroRiding){const f=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0),side=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0),forward=new THREE.Vector3();camera.getWorldDirection(forward);forward.y=0;forward.normalize();const right=new THREE.Vector3().crossVectors(forward,new THREE.Vector3(0,1,0)).normalize();const move=forward.multiplyScalar(f).add(right.multiplyScalar(side));if(move.lengthSq())controls.getObject().position.add(move.normalize().multiplyScalar(6.2*dt));
   vy-=18*dt;camera.position.y+=vy*dt;const floorY=metroGround(camera.position.x,camera.position.z)+1.68;if(camera.position.y<floorY){camera.position.y=floorY;vy=0;onGround=true}
   if(viewMode===1){playerAvatar.position.copy(controls.getObject().position);playerAvatar.rotation.y=camera.rotation.y;camera.position.y=1.68;}
   let near=null,dist=4;for(const t of targets)if(!t.userData.done){const d=camera.position.distanceTo(t.position);if(d<dist){dist=d;near=t}}
@@ -387,7 +383,7 @@ function update(dt){
   const offset=new THREE.Vector3(0,4.1,8.5).applyAxisAngle(new THREE.Vector3(0,1,0),yaw);
   camera.position.lerp(new THREE.Vector3(cp.x+offset.x,cp.y+4.1,cp.z+offset.z),.16);
   camera.lookAt(cp.x,cp.y+1.15,cp.z);
- }else if(viewMode===1){const p=playerAvatar.position;const offset=new THREE.Vector3(0,3.2,7).applyAxisAngle(new THREE.Vector3(0,1,0),playerAvatar.rotation.y);camera.position.lerp(new THREE.Vector3(p.x+offset.x,metroGround(p.x,p.z)+3.1,p.z+offset.z),.12);camera.lookAt(p.x,metroGround(p.x,p.z)+1.05,p.z);}
+ }else if(viewMode===1&&!metroRiding){const p=playerAvatar.position;const offset=new THREE.Vector3(0,3.2,7).applyAxisAngle(new THREE.Vector3(0,1,0),playerAvatar.rotation.y);camera.position.lerp(new THREE.Vector3(p.x+offset.x,metroGround(p.x,p.z)+3.1,p.z+offset.z),.12);camera.lookAt(p.x,metroGround(p.x,p.z)+1.05,p.z);}
  else if(viewMode===2)orbit.update();
  if(!driving){
   const p=getWalkPosition();let nearCar=carSummoned&&playerCar? p.distanceTo(playerCar.root.position):Infinity;
