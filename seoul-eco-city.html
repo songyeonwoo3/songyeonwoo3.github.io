@@ -149,6 +149,7 @@ function makePedestrian(index){
   root.position.set(side*(24.2+Math.random()*1.8),0,-112+Math.random()*224);
   root.rotation.y=dir>0?0:Math.PI;scene.add(root);
   npcs.push({root,limbs,dir,speed:.65+Math.random()*.28,phase:Math.random()*Math.PI*2});
+  return {root,limbs};
 }
 for(let i=0;i<20;i++)makePedestrian(i);
 
