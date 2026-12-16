@@ -164,33 +164,39 @@ let playerCar=null,carSummoned=false,driving=false,carSpeed=0,carViewMode=1;
 const personPalette=[0x315a78,0x7d4537,0x526b4b,0x4a4b59,0xb28a42,0x8b526e,0x3c7777];
 function humanPart(parent,geometry,material,x,y,z){const m=new THREE.Mesh(geometry,material);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m}
 function makePedestrian(index){
-  const root=new THREE.Group(),skin=new THREE.MeshStandardMaterial({color:[0xd7a783,0xc99572,0xe0b995][index%3],roughness:.8});
-  const shirt=new THREE.MeshStandardMaterial({color:personPalette[Math.floor(Math.random()*personPalette.length)],roughness:.82});
-  const pants=new THREE.MeshStandardMaterial({color:[0x293746,0x3c4148,0x4d514c,0x252c35,0x66513d][Math.floor(Math.random()*5)],roughness:.9});
-  const shoe=new THREE.MeshStandardMaterial({color:0x242629,roughness:.8});
-  // Overall measured height: exactly 1.75 world units from sole to head top.
-  const body=new THREE.Group();root.add(body);
+  const root=new THREE.Group(),skin=new THREE.MeshStandardMaterial({color:[0xd7a783,0xc99572,0xe0b995,0xb77d5d][index%4],roughness:.8});
+  const outfitIndex=Math.floor(Math.random()*6);
+  const outfit=[
+   {top:0x315a78,bottom:0x293746,outer:0xb8c8d2},{top:0x7d4537,bottom:0x3c4148,outer:0xe2d4c4},
+   {top:0x526b4b,bottom:0x4d514c,outer:0xd5b55c},{top:0x252b35,bottom:0x20252b,outer:0x9c2931},
+   {top:0xb9c5cb,bottom:0x35485b,outer:0x344f6c},{top:0x8b526e,bottom:0x66513d,outer:0xe0c9a2}
+  ][outfitIndex];
+  const shirt=new THREE.MeshStandardMaterial({color:outfit.top,roughness:.82}),pants=new THREE.MeshStandardMaterial({color:outfit.bottom,roughness:.9}),outer=new THREE.MeshStandardMaterial({color:outfit.outer,roughness:.86});
+  const shoe=new THREE.MeshStandardMaterial({color:0x242629,roughness:.8}),body=new THREE.Group();root.add(body);
   humanPart(body,new THREE.CapsuleGeometry(.205,.39,5,10),shirt,0,1.12,0).scale.set(1,1.05,.72);
+  if(Math.random()<.58)humanPart(body,new THREE.BoxGeometry(.43,.43,.22),outer,0,1.17,-.015);
   humanPart(body,new THREE.SphereGeometry(.145,14,12),pants,0,.83,0).scale.set(1,.75,.78);
   humanPart(body,new THREE.CylinderGeometry(.055,.065,.09,10),skin,0,1.43,0);
   humanPart(body,new THREE.SphereGeometry(.125,18,16),skin,0,1.59,0);
-  const hair=new THREE.MeshStandardMaterial({color:[0x241d19,0x34251e,0x514035][index%3],roughness:1});
+  const hair=new THREE.MeshStandardMaterial({color:[0x241d19,0x34251e,0x514035,0x17191d][Math.floor(Math.random()*4)],roughness:1});
   humanPart(body,new THREE.SphereGeometry(.128,16,12,0,Math.PI*2,0,Math.PI*.58),hair,0,1.625,0);
-  const eyeMat=new THREE.MeshStandardMaterial({color:0x211b18});
-  for(const ex of [-.045,.045])humanPart(body,new THREE.SphereGeometry(.012,8,6),eyeMat,ex,1.595,.116);
-  const mouth=new THREE.Mesh(new THREE.SphereGeometry(.018,8,6),new THREE.MeshStandardMaterial({color:0x7d3f39}));
-  mouth.position.set(0,1.55,.119);mouth.scale.set(1,Math.random()<.25?1.35:.55,.35);body.add(mouth);
-  root.userData.expression=['기쁨','무표정','피곤함','놀람'][Math.floor(Math.random()*4)];
+  const eyeMat=new THREE.MeshStandardMaterial({color:0x211b18}),mouthMat=new THREE.MeshStandardMaterial({color:0x7d3f39});
+  for(const ex of [-.045,.045]){
+   humanPart(body,new THREE.SphereGeometry(.012,8,6),eyeMat,ex,1.595,.116);
+   const brow=humanPart(body,new THREE.BoxGeometry(.035,.009,.012),hair,ex,1.625,.112);brow.rotation.z=(ex<0?1:-1)*.08;
+  }
+  const mood=Math.floor(Math.random()*4),mouth=humanPart(body,new THREE.BoxGeometry(.04,mood===0?.018:.009,.009),mouthMat,0,1.55,.119);
+  if(mood===2)mouth.scale.set(.75,1.8,1);if(mood===3)mouth.scale.set(.85,2.2,1);
+  root.userData.expression=['기쁨','무표정','피곤함','놀람'][mood];root.userData.outfit=['캐주얼','정장','학생복','계절 의류','후드','코트'][outfitIndex];
   const makeLimb=(isArm,side)=>{
     const pivot=new THREE.Group();pivot.position.set(side*(isArm?.235:.105),isArm?1.31:.78,0);body.add(pivot);
-    const len=isArm?.34:.39,mat=isArm?shirt:pants;
+    const len=isArm?.34:.39,mat=isArm?(Math.random()<.5?shirt:outer):pants;
     humanPart(pivot,new THREE.CapsuleGeometry(isArm?.065:.085,len*.82,4,8),mat,0,-len*.42,0);
-    if(isArm){humanPart(pivot,new THREE.SphereGeometry(.065,10,8),skin,0,-len*.88,0)}
-    else{humanPart(pivot,new THREE.BoxGeometry(.16,.09,.29),shoe,0,-len-.035,.065)}
+    if(isArm)humanPart(pivot,new THREE.SphereGeometry(.065,10,8),skin,0,-len*.88,0);
+    else humanPart(pivot,new THREE.BoxGeometry(.16,.09,.29),shoe,0,-len-.035,.065);
     return pivot;
   };
   const limbs={leftArm:makeLimb(true,-1),rightArm:makeLimb(true,1),leftLeg:makeLimb(false,-1),rightLeg:makeLimb(false,1)};
-  // Calibrate the generated figure's bounding box to precisely 1.75 m.
   const bounds=new THREE.Box3().setFromObject(root),h=bounds.max.y-bounds.min.y;root.scale.y=1.75/h;root.position.y=-bounds.min.y*root.scale.y;
   const side=index%2?1:-1,dir=index%3===0?-1:1;
   root.position.set(side*(24.2+Math.random()*1.8),0,-1080+Math.random()*2160);
@@ -462,12 +468,25 @@ const vehicleCatalog=[
  {name:'시내버스',color:0x287f73,w:2.45,l:10.2,type:'bus'},
  {name:'소형 트럭',color:0x9ba6ad,w:2.05,l:5.5,type:'truck'}
 ];
-const spawnedCars=[],apartmentColliders=[],escalatorBelts=[];
+const spawnedCars=[],apartmentColliders=[],escalatorBelts=[],escalatorSteps=[];
 function makeOccupant(parent,x,y,z,scale=1){
- const g=new THREE.Group(),skin=new THREE.MeshStandardMaterial({color:0xd7a783}),coat=new THREE.MeshStandardMaterial({color:personPalette[Math.floor(Math.random()*personPalette.length)]});
- const torso=new THREE.Mesh(new THREE.BoxGeometry(.28,.38,.18),coat);torso.position.y=.35;g.add(torso);
+ const g=new THREE.Group(),skin=new THREE.MeshStandardMaterial({color:[0xc88f6b,0xd7a783,0xf0c6a0,0xb97856][Math.floor(Math.random()*4)]});
+ const outfits=[
+  {top:0x263d56,bottom:0x252a31,accent:0xb8c6d0},{top:0x6d493d,bottom:0x343c49,accent:0xe0bd72},
+  {top:0x476b58,bottom:0x293747,accent:0xd7d9d2},{top:0x30343d,bottom:0x20252b,accent:0x9b2931},
+  {top:0xd4d7d4,bottom:0x38485a,accent:0x2f5f88},{top:0x9a6b36,bottom:0x4c4037,accent:0xead6ad}
+ ],outfit=outfits[Math.floor(Math.random()*outfits.length)];
+ const coat=new THREE.MeshStandardMaterial({color:outfit.top}),pants=new THREE.MeshStandardMaterial({color:outfit.bottom}),accent=new THREE.MeshStandardMaterial({color:outfit.accent});
+ const torso=new THREE.Mesh(new THREE.BoxGeometry(.3,.4,.2),coat);torso.position.y=.35;g.add(torso);
+ const lower=new THREE.Mesh(new THREE.BoxGeometry(.25,.22,.17),pants);lower.position.y=.08;g.add(lower);
  const head=new THREE.Mesh(new THREE.SphereGeometry(.115,12,10),skin);head.position.y=.64;g.add(head);
- const hair=new THREE.Mesh(new THREE.SphereGeometry(.12,12,8,0,Math.PI*2,0,Math.PI*.55),new THREE.MeshStandardMaterial({color:0x28211e}));hair.position.y=.69;g.add(hair);
+ const hair=new THREE.Mesh(new THREE.SphereGeometry(.12,12,8,0,Math.PI*2,0,Math.PI*.55),new THREE.MeshStandardMaterial({color:[0x28211e,0x17191d,0x514033,0x4a3025][Math.floor(Math.random()*4)]}));hair.position.y=.69;g.add(hair);
+ const eyeMat=new THREE.MeshStandardMaterial({color:0x171717}),mouthMat=new THREE.MeshStandardMaterial({color:0x7b3434});
+ for(const ex of [-.045,.045]){const eye=new THREE.Mesh(new THREE.SphereGeometry(.012,6,6),eyeMat);eye.position.set(ex,.655,.105);g.add(eye)}
+ const mood=Math.floor(Math.random()*4),mouth=new THREE.Mesh(new THREE.BoxGeometry(.045,mood===0?.016:.008,.009),mouthMat);mouth.position.set(0,.605,.108);if(mood===2)mouth.scale.set(.6,2,1);if(mood===3)mouth.scale.set(.8,2.2,1);g.add(mouth);
+ for(const ax of [-1,1]){const arm=new THREE.Mesh(new THREE.BoxGeometry(.085,.3,.09),coat);arm.position.set(ax*.19,.31,0);arm.rotation.z=ax*.12;g.add(arm)}
+ const tie=new THREE.Mesh(new THREE.BoxGeometry(.035,.19,.012),accent);tie.position.set(0,.39,.105);if(Math.random()<.55)g.add(tie);
+ g.userData.expression=['기쁨','무표정','피곤함','놀람'][mood];g.userData.outfit=['캐주얼','정장','학생복','계절 의류'][Math.floor(Math.random()*4)];
  g.position.set(x,y,z);g.scale.setScalar(scale);parent.add(g);return g;
 }
 function makeSpawnCar(spec,index){
@@ -522,7 +541,8 @@ function updateExpansion(dt){
    if(inside){const dx=Math.min(p.x-a.x1,a.x2-p.x),dz=Math.min(p.z-a.z1,a.z2-p.z);if(dx<dz)p.x=p.x-a.x1<a.x2-p.x?a.x1-.35:a.x2+.35;else p.z=p.z-a.z1<a.z2-p.z?a.z1-.35:a.z2+.35}
   }
  }
- escalatorBelts.forEach((b)=>{b.position.y=b.baseY+Math.sin(elapsed*3+b.phase)*.025});
+ escalatorBelts.forEach((b)=>{b.position.y=b.baseY+Math.sin(elapsed*3+b.phase)*.01});
+ escalatorSteps.forEach(step=>{step.mesh.position.z=step.startZ+((elapsed*1.8+step.phase)%9)-4.5;step.mesh.position.y=step.startY-(step.mesh.position.z-step.startZ)*.48});
  if(!apartmentDoorOpen&&p.y<3.1&&p.y>0&&p.x>aptX-2.15&&p.x<aptX+1.15&&p.z>aptZ+28.55&&p.z<aptZ+29.2)p.z=aptZ+28.45;
 }
 
@@ -548,6 +568,7 @@ for(let i=1;i<=9;i++){
  const stair=new THREE.Mesh(new THREE.BoxGeometry(3.2,.28,13),new THREE.MeshStandardMaterial({color:0x8b9295}));stair.position.set(0,0,0);stair.rotation.x=-.82;shaft.add(stair);
  for(const side of [-1,1]){const rail=new THREE.Mesh(new THREE.BoxGeometry(.12,1,13),new THREE.MeshStandardMaterial({color:0x9ba9ad,metalness:.75}));rail.position.set(side*1.75,.45,0);rail.rotation.x=-.82;shaft.add(rail)}
  const belt=new THREE.Mesh(new THREE.BoxGeometry(1.1,.09,11),new THREE.MeshStandardMaterial({color:0x353d40,metalness:.4}));belt.position.set(1.05,-.12,0);belt.rotation.x=-.82;shaft.add(belt);belt.userData.baseY=belt.position.y;belt.userData.phase=i*.7;escalatorBelts.push(belt);
+ for(let si=0;si<10;si++){const step=new THREE.Mesh(new THREE.BoxGeometry(1.08,.07,.38),new THREE.MeshStandardMaterial({color:0x899397,metalness:.35,roughness:.55}));step.position.set(1.05,1.75-si*.38,-4.5+si*.9);step.rotation.x=-.82;shaft.add(step);escalatorSteps.push({mesh:step,startZ:step.position.z,startY:step.position.y,phase:i*.8+si*.9})}
  box(4,.3,1.2,new THREE.MeshStandardMaterial({color:0x626a6d}),x,-13.5,z+6.4);
 }
 // Seoul Station street-level entrance and stair descent.
@@ -585,6 +606,15 @@ apartmentColliders.push(
  {x1:aptX-9,x2:aptX+9,z1:aptZ+15,z2:aptZ+15.3,yMin:0,yMax:3.1},
  {x1:aptX-9,x2:aptX-2,z1:aptZ+28.7,z2:aptZ+29,yMin:0,yMax:3.1},
  {x1:aptX+1,x2:aptX+9,z1:aptZ+28.7,z2:aptZ+29,yMin:0,yMax:3.1}
+);
+// Extra collision volumes for the apartment's internal partitions and large furniture footprints.
+apartmentColliders.push(
+ {x1:aptX-1.1,x2:aptX-.9,z1:aptZ+24.0,z2:aptZ+29.0,yMin:0,yMax:3},
+ {x1:aptX+2.9,x2:aptX+3.1,z1:aptZ+24.0,z2:aptZ+29.0,yMin:0,yMax:3},
+ {x1:aptX-8.8,x2:aptX-4.0,z1:aptZ+23.6,z2:aptZ+23.8,yMin:0,yMax:3},
+ {x1:aptX-6.1,x2:aptX-2.2,z1:aptZ+25.0,z2:aptZ+26.0,yMin:0,yMax:1.5},
+ {x1:aptX+3.8,x2:aptX+6.4,z1:aptZ+23.0,z2:aptZ+24.1,yMin:0,yMax:1.4},
+ {x1:aptX-8.0,x2:aptX-6.7,z1:aptZ+26.8,z2:aptZ+27.8,yMin:0,yMax:1.2}
 );
 let apartmentDoorOpen=false;
 function tryApartmentInteract(){
