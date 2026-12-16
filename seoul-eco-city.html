@@ -321,7 +321,7 @@ const stationSignMat=new THREE.MeshStandardMaterial({color:0x123c50,emissive:0x0
 box(4,.8,.18,stationSignMat,20,2.5,41.55);
 function metroGround(x,z){if(Math.abs(z)<=6.8&&Math.abs(x)<=145){if(Math.abs(x)>115)return -6*(145-Math.abs(x))/30;return -6;}if(x>=8.5&&x<=24.5&&Math.abs(z-45)<=2.9)return -(24.5-x)*.75;if(Math.abs(x)>=3.8&&Math.abs(x)<=7.1&&Math.abs(z)<=75)return -11.8;if(Math.abs(x)<=9.1&&Math.abs(z)<=75)return -14.4;return 0}
 const orbit=new OrbitControls(camera,renderer.domElement);orbit.enabled=false;orbit.target.set(0,0,0);orbit.enableDamping=true;
-const controls=new PointerLockControls(camera,renderer.domElement),keys={};let vy=0,onGround=true,elapsed=0,trashCount=0,treeCount=0,viewMode=0;const playerAvatar=new THREE.Group();scene.add(playerAvatar);
+const controls=new PointerLockControls(camera,renderer.domElement),keys={};\nconst cockpit=new THREE.Group();camera.add(cockpit);\nconst cockpitMat=new THREE.MeshStandardMaterial({color:0x17272c,roughness:.42,metalness:.25});\nconst cockpitDash=new THREE.Mesh(new THREE.BoxGeometry(1.35,.22,.48),cockpitMat);cockpitDash.position.set(0,-.48,-.78);cockpit.add(cockpitDash);\nconst cockpitWheel=new THREE.Mesh(new THREE.TorusGeometry(.22,.035,10,28),darkMat);cockpitWheel.position.set(-.34,-.31,-.55);cockpitWheel.rotation.x=.25;cockpit.add(cockpitWheel);\nconst cockpitScreen=new THREE.Mesh(new THREE.PlaneGeometry(.3,.16),new THREE.MeshBasicMaterial({color:0x36b9b5}));cockpitScreen.position.set(.3,-.34,-.54);cockpit.add(cockpitScreen);cockpit.visible=false;let vy=0,onGround=true,elapsed=0,trashCount=0,treeCount=0,viewMode=0;const playerAvatar=new THREE.Group();scene.add(playerAvatar);
 const playerBody=makePedestrian(999);npcs.pop();scene.remove(playerBody.root);playerAvatar.add(playerBody.root);playerBody.root.position.set(0,0,0);playerAvatar.visible=false;
 function setViewMode(){if(metroRiding)return;if(driving){carViewMode=1-carViewMode;$('viewToggle').textContent=carViewMode===0?'차량: 운전석':'차량: 후방';toast(carViewMode===0?'운전석 1인칭 시점':'차량 후방 추적 시점');return;}viewMode=1-viewMode;if(controls.isLocked)controls.unlock();orbit.enabled=false;playerAvatar.visible=viewMode===1;if(viewMode===0){camera.position.set(playerAvatar.position.x,metroGround(playerAvatar.position.x,playerAvatar.position.z)+1.68,playerAvatar.position.z);camera.rotation.set(0,playerAvatar.rotation.y,0);$('viewToggle').textContent='시점: 1인칭';toast('1인칭 도보 시점');}else{playerAvatar.position.set(camera.position.x,metroGround(camera.position.x,camera.position.z),camera.position.z);$('viewToggle').textContent='시점: 3인칭';toast('3인칭 백뷰 시점');}}
 $('viewToggle').onclick=()=>setViewMode();
@@ -340,7 +340,7 @@ function summonCar(){
 }
 function toggleCar(){
   if(driving){
-    driving=false;carSpeed=0;
+    driving=false;carSpeed=0;cockpit.visible=false;
     const yaw=playerCar.root.rotation.y;
     const left=new THREE.Vector3(-2.2,0,0).applyAxisAngle(new THREE.Vector3(0,1,0),yaw);
     const x=playerCar.root.position.x+left.x,z=playerCar.root.position.z+left.z;
@@ -358,7 +358,7 @@ function toggleCar(){
   const d=getWalkPosition().distanceTo(playerCar.root.position);
   if(d>4.2){toast('자동차 가까이 이동하세요.');return;}
   if(controls.isLocked)controls.unlock();
-  driving=true;carSpeed=0;carViewMode=1;playerAvatar.visible=false;
+  driving=true;carSpeed=0;carViewMode=1;cockpit.visible=false;playerAvatar.visible=false;$('viewToggle').textContent='차량: 후방';
   $('hint').textContent='운전 중 · WASD/방향키 주행 · Y 운전석/후방 시점 · F 하차';
   toast('전기차에 탑승했습니다!');
 }
@@ -385,7 +385,7 @@ function update(dt){
  metroTimer+=dt;const metroPhase=metroTimer%34;
  if(metroPhase<10){metroStopped=false;metroDoorOpen=false;trainRoot.position.z=THREE.MathUtils.damp(trainRoot.position.z,metroPhase<5?-100+metroPhase*29:45,1.7,dt)}
  else if(metroPhase<16){metroStopped=true;metroDoorOpen=true;trainRoot.position.z=THREE.MathUtils.damp(trainRoot.position.z,45,7,dt)}
- else if(metroPhase<26){metroStopped=false;metroDoorOpen=false;trainRoot.position.z=THREE.MathUtils.damp(trainRoot.position.z,45+(metroPhase-16)*16,1.7,dt)}
+ else if(metroPhase<26){metroStopped=false;metroDoorOpen=false;trainRoot.position.z=THREE.MathUtils.damp(trainRoot.position.z,45+(metroPhase-16)*7,1.7,dt)}
  else{metroStopped=true;metroDoorOpen=true;trainRoot.position.z=THREE.MathUtils.damp(trainRoot.position.z,45,7,dt)}
  trainCars.forEach((car,i)=>{car.position.z=-i*13.4;car.traverse(o=>{if(o.userData.metroDoor)o.position.x=THREE.MathUtils.damp(o.position.x,metroDoorOpen?o.userData.openX:o.userData.closedX,metroDoorOpen?5:7,dt);if(o.userData.swing!==undefined)o.rotation.z=Math.sin(elapsed*2.1+o.userData.swing)*.035});(car.userData.metroPeople||[]).forEach(p=>{if(p.userData.standing)p.rotation.z=Math.sin(elapsed*1.7+p.userData.phase)*.018})});
  if(metroRiding){const c=trainCars[metroRideCar];camera.position.set(0,trainRoot.position.y+1.62,trainRoot.position.z+c.position.z);camera.lookAt(0,camera.position.y,camera.position.z-12);}
@@ -418,7 +418,7 @@ function update(dt){
   if(playerCar.wheels)playerCar.wheels.forEach(w=>w.rotation.x+=dt*carSpeed*1.4);
   const cp=playerCar.root.position,yaw=playerCar.root.rotation.y;
   const offset=new THREE.Vector3(0,4.1,8.5).applyAxisAngle(new THREE.Vector3(0,1,0),yaw);
-  if(carViewMode===0){camera.position.lerp(new THREE.Vector3(cp.x,cp.y+1.48,cp.z),.35);camera.lookAt(cp.x+forward.x*30,cp.y+1.4,cp.z+forward.z*30);}else{camera.position.lerp(new THREE.Vector3(cp.x+offset.x,cp.y+4.1,cp.z+offset.z),.16);camera.lookAt(cp.x,cp.y+1.15,cp.z);}
+  if(carViewMode===0){cockpit.visible=true;camera.position.lerp(new THREE.Vector3(cp.x,cp.y+1.48,cp.z),.35);camera.lookAt(cp.x+forward.x*30,cp.y+1.4,cp.z+forward.z*30);}else{cockpit.visible=false;camera.position.lerp(new THREE.Vector3(cp.x+offset.x,cp.y+4.1,cp.z+offset.z),.16);camera.lookAt(cp.x,cp.y+1.15,cp.z);}
  }else if(viewMode===1&&!metroRiding){const p=playerAvatar.position;const offset=new THREE.Vector3(0,3.2,7).applyAxisAngle(new THREE.Vector3(0,1,0),playerAvatar.rotation.y);camera.position.lerp(new THREE.Vector3(p.x+offset.x,metroGround(p.x,p.z)+3.1,p.z+offset.z),.12);camera.lookAt(p.x,metroGround(p.x,p.z)+1.05,p.z);}
  else if(viewMode===2)orbit.update();
  if(!driving){
