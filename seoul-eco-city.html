@@ -509,7 +509,7 @@ function updateExpansion(dt){
    const wheel=new THREE.Group();wheel.position.set(-.35,1.2,-.65);const ring=new THREE.Mesh(new THREE.TorusGeometry(.13,.018,7,16),new THREE.MeshStandardMaterial({color:0x111111}));wheel.add(ring);v.root.add(wheel);v.root.userData.steering=wheel;
   }
   const z=v.root.position.z,atCross=Math.abs(z)<23;
-  v.base=atCross&&!junctionGreen?0:Math.max(v.base||8,8);
+  if(v.root.userData.baseSpeed===undefined)v.root.userData.baseSpeed=v.base||8;v.base=atCross&&!junctionGreen?0:v.root.userData.baseSpeed;
   if(v.root.userData.steering)v.root.userData.steering.rotation.z=Math.sin(elapsed*2.4+v.lane)*.08;
  }
  for(const c of spawnedCars){c.steering.rotation.z=Math.sin(elapsed*2.8)*.12;c.wheels.forEach(w=>{if(driving&&playerCar===c)w.rotation.x+=dt*carSpeed*1.4})}
@@ -522,6 +522,7 @@ function updateExpansion(dt){
   }
  }
  escalatorBelts.forEach((b)=>{b.position.y=b.baseY+Math.sin(elapsed*3+b.phase)*.025});
+ if(!apartmentDoorOpen&&p.y<3.1&&p.y>0&&p.x>aptX-2.15&&p.x<aptX+1.15&&p.z>aptZ+28.55&&p.z<aptZ+29.2)p.z=aptZ+28.45;
 }
 
 // Build Seoul Station and Hongdae station identity areas linked to the existing rideable metro.
@@ -577,7 +578,13 @@ for(const [x,z] of [[-5,3.6],[5,3.6],[-5,-.2]]){furniture(2,.35,3.1,fabricMat,x,
 // Bathroom fixtures: toilet, basin and shower cubicle.
 furniture(.8,.55,.9,new THREE.MeshStandardMaterial({color:0xf3f3ef}),-7,.3,4.8);furniture(.8,.85,.55,new THREE.MeshStandardMaterial({color:0xf3f3ef}),-7,.5,2.7);furniture(1.4,2,1.4,glass,-3,1,5.2);
 // Interior wall collision volumes; doorway is left open while door rotates.
-apartmentColliders.push({x1:aptX-9,x2:aptX+9,z1:aptZ+15,z2:aptZ+29,yMin:0,yMax:3.1});
+apartmentColliders.push(
+ {x1:aptX-9,x2:aptX-8.7,z1:aptZ+15,z2:aptZ+29,yMin:0,yMax:3.1},
+ {x1:aptX+8.7,x2:aptX+9,z1:aptZ+15,z2:aptZ+29,yMin:0,yMax:3.1},
+ {x1:aptX-9,x2:aptX+9,z1:aptZ+15,z2:aptZ+15.3,yMin:0,yMax:3.1},
+ {x1:aptX-9,x2:aptX-2,z1:aptZ+28.7,z2:aptZ+29,yMin:0,yMax:3.1},
+ {x1:aptX+1,x2:aptX+9,z1:aptZ+28.7,z2:aptZ+29,yMin:0,yMax:3.1}
+);
 let apartmentDoorOpen=false;
 function tryApartmentInteract(){
  const p=viewMode===1?playerAvatar.position:camera.position;
