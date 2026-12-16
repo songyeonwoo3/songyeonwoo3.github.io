@@ -152,7 +152,7 @@ function addTarget(kind,x,z){const g=new THREE.Group();g.position.set(x,0,z);g.u
 // Procedural pedestrian people: no Michelle, Soldier, robot, dance or external character assets.
 const npcs=[],vehicles=[],trainCars=[],underpassLights=[];
 // One existing traffic-car object is reassigned as the player's reusable electric car.
-let playerCar=null,carSummoned=false,driving=false,carSpeed=0;
+let playerCar=null,carSummoned=false,driving=false,carSpeed=0,carViewMode=1;
 const personPalette=[0x315a78,0x7d4537,0x526b4b,0x4a4b59,0xb28a42,0x8b526e,0x3c7777];
 function humanPart(parent,geometry,material,x,y,z){const m=new THREE.Mesh(geometry,material);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m}
 function makePedestrian(index){
@@ -329,7 +329,7 @@ function toggleCar(){
   if(d>4.2){toast('자동차 가까이 이동하세요.');return;}
   if(controls.isLocked)controls.unlock();
   driving=true;carSpeed=0;carViewMode=1;playerAvatar.visible=false;
-  $('hint').textContent='운전 중 · WASD/방향키 주행 · F 하차';
+  $('hint').textContent='운전 중 · WASD/방향키 주행 · Y 시점 변경 · F 하차';
   toast('전기차에 탑승했습니다!');
 }
 addEventListener('keydown',e=>{if(e.repeat)return;keys[e.code]=true;if(e.code==='Space')e.preventDefault();if(e.code==='KeyE')interact();if(e.code==='KeyV')summonCar();if(e.code==='KeyF'){if(metroRiding)toggleMetroRide();else toggleCar()}if(e.code==='KeyY')setViewMode()});addEventListener('keyup',e=>keys[e.code]=false);
