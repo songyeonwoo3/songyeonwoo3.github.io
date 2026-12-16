@@ -22,8 +22,8 @@
 <div id="hud">
 <button id="sound">🔇 소리 켜기</button><button id="viewToggle" style="position:absolute;top:12px;left:130px;pointer-events:auto;border:1px solid #ffffff55;border-radius:12px;background:#101b27dd;color:#fff;padding:10px 14px;font-weight:bold">시점: 1인칭</button>
 <div id="stats"><div class="pill" id="clock">08:00</div><div class="pill" id="traffic">차량 로딩 중</div><div class="pill" id="trashHud">🗑️ 0/10</div><div class="pill" id="treeHud">🌳 0/6</div><div class="pill" id="score">🌱 0%</div></div>
-<div id="mission"><b style="color:#a5ffbd">SEOUL ECO CITY · SDGs 11·13·15</b><br>넓어진 대로와 지하차도·지하철을 둘러보고 도시를 깨끗하게 만들어 보세요.<div id="barbg"><div id="bar"></div></div><div id="tasks">쓰레기 수거 0/10 · 나무 심기 0/6</div><div id="assetStatus">고화질 3D 에셋 확인 중…</div></div>
-<div id="cross"></div><div id="hint">화면 클릭 후 마우스 시점 조작 · WASD 이동 · SPACE 점프 · E 상호작용</div><div id="toast"></div>
+<div id="mission"><b style="color:#a5ffbd">SEOUL ECO CITY · SDGs 11·13·15</b><br>광화문·남산골 한옥마을과 지하차도·지하철을 둘러보고 도시를 깨끗하게 만들어 보세요.<div id="barbg"><div id="bar"></div></div><div id="tasks">쓰레기 수거 0/10 · 나무 심기 0/6</div><div id="assetStatus">고화질 3D 에셋 확인 중…</div></div>
+<div id="cross"></div><div id="hint">화면 클릭 후 마우스 시점 조작 · WASD 이동 · SPACE 점프 · E 상호작용 · Y 시점 변경</div><div id="toast"></div>
 </div>
 <script type="module">
 import * as THREE from 'three';
@@ -264,7 +264,7 @@ for(const x of [-8,8])box(.45,7,220,tunnelConcrete,x,stationY+2.4,0);
 box(16,.28,220,glassRoof,0,-8.9,0);
 for(const x of [-7.5,7.5])box(.18,8,220,new THREE.MeshStandardMaterial({color:0x94b7c0,transparent:true,opacity:.25}),x,-9.1,0);
 const platformMat=new THREE.MeshStandardMaterial({color:0x777f82,roughness:.8});
-for(const x of [-5.4,5.4])box(3.2,.4,150,platformMat,x,-12.0,45);
+for(const x of [-5.4,5.4])box(3.2,.4,150,platformMat,x,-12.0,45);\n// Platform screen doors with repeated glass panels and door frames.\nconst screenGlass=new THREE.MeshPhysicalMaterial({color:0x9ed8e8,transparent:true,opacity:.24,roughness:.12,metalness:.2,side:THREE.DoubleSide});\nfor(const side of [-1,1]){box(.12,1.8,150,screenGlass,side*3.75,-10.85,45);for(let z=-28;z<=118;z+=4){box(.14,1.9,.12,darkMat,side*3.75,-10.85,z);box(.1,1.35,1.45,new THREE.MeshStandardMaterial({color:0x90a4aa,metalness:.35,roughness:.35}),side*3.75,-10.95,z+1.4)}}
 for(let z=-70;z<=70;z+=18){const light=new THREE.PointLight(0xffe2b5,1.4,15);light.position.set(0,-10.1,z);scene.add(light)}
 const trainMat=new THREE.MeshStandardMaterial({color:0xd9e1e4,metalness:.55,roughness:.28});
 const trainWindow=new THREE.MeshPhysicalMaterial({color:0x17313d,metalness:.25,roughness:.15,clearcoat:.9,transparent:true,opacity:.22,side:THREE.DoubleSide});
@@ -319,7 +319,7 @@ for(const z of [41.9,48.1])box(16.4,6.5,.35,stairWallMat,16.5,-3.2,z);
 for(let i=0;i<16;i++){const x=24.1-i;const y=-(i+.5)*.75;box(1.05,.12,5.1,stairMat,x,y,45)}
 const stationSignMat=new THREE.MeshStandardMaterial({color:0x123c50,emissive:0x0b2836,emissiveIntensity:.5});
 box(4,.8,.18,stationSignMat,20,2.5,41.55);
-function metroGround(x,z){if(Math.abs(z)<=6.8&&Math.abs(x)<=145){if(Math.abs(x)>95)return -6*(145-Math.abs(x))/50;return -6;}if(x>=8.5&&x<=24.5&&Math.abs(z-45)<=2.9)return -(24.5-x)*.75;if(Math.abs(x)<=9.1&&Math.abs(z)<=75)return -14.4;return 0}
+function metroGround(x,z){if(Math.abs(z)<=6.8&&Math.abs(x)<=145){if(Math.abs(x)>115)return -6*(145-Math.abs(x))/30;return -6;}if(x>=8.5&&x<=24.5&&Math.abs(z-45)<=2.9)return -(24.5-x)*.75;if(Math.abs(x)>=3.8&&Math.abs(x)<=7.1&&Math.abs(z)<=75)return -11.8;if(Math.abs(x)<=9.1&&Math.abs(z)<=75)return -14.4;return 0}
 const orbit=new OrbitControls(camera,renderer.domElement);orbit.enabled=false;orbit.target.set(0,0,0);orbit.enableDamping=true;
 const controls=new PointerLockControls(camera,renderer.domElement),keys={};let vy=0,onGround=true,elapsed=0,trashCount=0,treeCount=0,viewMode=0;const playerAvatar=new THREE.Group();scene.add(playerAvatar);
 const playerBody=makePedestrian(999);npcs.pop();scene.remove(playerBody.root);playerAvatar.add(playerBody.root);playerBody.root.position.set(0,0,0);playerAvatar.visible=false;
@@ -359,7 +359,7 @@ function toggleCar(){
   if(d>4.2){toast('자동차 가까이 이동하세요.');return;}
   if(controls.isLocked)controls.unlock();
   driving=true;carSpeed=0;carViewMode=1;playerAvatar.visible=false;
-  $('hint').textContent='운전 중 · WASD/방향키 주행 · Y 시점 변경 · F 하차';
+  $('hint').textContent='운전 중 · WASD/방향키 주행 · Y 운전석/후방 시점 · F 하차';
   toast('전기차에 탑승했습니다!');
 }
 addEventListener('keydown',e=>{if(e.repeat)return;keys[e.code]=true;if(e.code==='Space')e.preventDefault();if(e.code==='KeyE')interact();if(e.code==='KeyV')summonCar();if(e.code==='KeyF'){if(metroRiding)toggleMetroRide();else toggleCar()}if(e.code==='KeyY')setViewMode()});addEventListener('keyup',e=>keys[e.code]=false);
