@@ -2,7 +2,7 @@
 <html lang="ko">
 <head>
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>서울 에코시티 | 3D 시뮬레이션</title>
+<title>서울 에코시티 (Seoul Eco City)</title>
 <style>
 *{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#111923;font-family:Arial,"Malgun Gothic",sans-serif}canvas{display:block}
 #hud{position:fixed;inset:0;color:white;pointer-events:none;text-shadow:0 2px 5px #000}
@@ -20,9 +20,9 @@
 </head>
 <body>
 <div id="hud">
-<button id="sound">🔇 소리 켜기</button><button id="viewToggle" style="position:absolute;top:12px;left:130px;pointer-events:auto;border:1px solid #ffffff55;border-radius:12px;background:#101b27dd;color:#fff;padding:10px 14px;font-weight:bold">시점: 1인칭</button>
+<button id="sound">🔇 소리 켜기</button><button id="viewToggle" style="position:absolute;top:12px;left:130px;pointer-events:auto;border:1px solid #ffffff55;border-radius:12px;background:#101b27dd;color:#fff;padding:10px 14px;font-weight:bold">시점: 3인칭</button>
 <div id="stats"><div class="pill" id="clock">08:00</div><div class="pill" id="traffic">차량 로딩 중</div><div class="pill" id="trashHud">🗑️ 0/10</div><div class="pill" id="treeHud">🌳 0/6</div><div class="pill" id="score">🌱 0%</div></div>
-<div id="mission"><b style="color:#a5ffbd">SEOUL ECO CITY · SDGs 11·13·15</b><br>광화문·남산골 한옥마을과 지하차도·지하철을 둘러보고 도시를 깨끗하게 만들어 보세요.<div id="barbg"><div id="bar"></div></div><div id="tasks">쓰레기 수거 0/10 · 나무 심기 0/6</div></div>
+<div id="mission"><b style="color:#a5ffbd">서울 에코시티 (Seoul Eco City) · SDGs 11·13·15</b><br>광화문·남산골 한옥마을과 지하차도·지하철을 둘러보고 도시를 깨끗하게 만들어 보세요.<div id="barbg"><div id="bar"></div></div><div id="tasks">쓰레기 수거 0/10 · 나무 심기 0/6</div></div>
 <div id="cross"></div><div id="hint">WASD/방향키 이동 · SPACE 점프 · E 상호작용 · V 차량 소환</div><div id="toast"></div>
 </div>
 <script type="module">
@@ -38,7 +38,7 @@ import {OutputPass} from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/js
 const $=id=>document.getElementById(id);
 function toast(msg){const el=$('toast');el.textContent=msg;el.style.opacity=1;clearTimeout(toast.t);toast.t=setTimeout(()=>el.style.opacity=0,2300)}
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x9bb8c7);scene.fog=new THREE.FogExp2(0x9bb8c7,.00062);
-const camera=new THREE.PerspectiveCamera(72,innerWidth/innerHeight,.1,5200);camera.position.set(0,1.68,96);
+const camera=new THREE.PerspectiveCamera(72,innerWidth/innerHeight,.1,5200);camera.position.set(30,3.2,-613);
 const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
 renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;
@@ -387,7 +387,7 @@ const cockpitMat=new THREE.MeshStandardMaterial({color:0x17272c,roughness:.42,me
 const cockpitDash=new THREE.Mesh(new THREE.BoxGeometry(1.35,.22,.48),cockpitMat);cockpitDash.position.set(0,-.48,-.78);cockpit.add(cockpitDash);
 const cockpitWheel=new THREE.Mesh(new THREE.TorusGeometry(.22,.035,10,28),darkMat);cockpitWheel.position.set(-.34,-.31,-.55);cockpitWheel.rotation.x=.25;cockpit.add(cockpitWheel);
 const cockpitScreen=new THREE.Mesh(new THREE.PlaneGeometry(.3,.16),new THREE.MeshBasicMaterial({color:0x36b9b5}));cockpitScreen.position.set(.3,-.34,-.54);cockpit.add(cockpitScreen);cockpit.visible=false;let vy=0,onGround=true,elapsed=0,trashCount=0,treeCount=0,viewMode=1;const playerAvatar=new THREE.Group();scene.add(playerAvatar);
-const playerBody=makePedestrian(999);npcs.pop();scene.remove(playerBody.root);playerAvatar.add(playerBody.root);playerBody.root.position.set(0,0,0);playerAvatar.position.set(30,0,96);playerAvatar.visible=true;
+const playerBody=makePedestrian(999);npcs.pop();scene.remove(playerBody.root);playerAvatar.add(playerBody.root);playerBody.root.position.set(0,0,0);playerAvatar.position.set(30,0,-620);playerAvatar.visible=true;
 function setViewMode(){if(metroRiding)return;if(driving){carViewMode=1-carViewMode;$('viewToggle').textContent=carViewMode===0?'차량: 운전석':'차량: 후방';toast(carViewMode===0?'운전석 1인칭 시점':'차량 후방 추적 시점');return;}viewMode=1-viewMode;if(controls.isLocked)controls.unlock();orbit.enabled=false;playerAvatar.visible=viewMode===1;if(viewMode===0){camera.position.set(playerAvatar.position.x,metroGround(playerAvatar.position.x,playerAvatar.position.z)+1.68,playerAvatar.position.z);camera.rotation.set(0,playerAvatar.rotation.y,0);$('viewToggle').textContent='시점: 1인칭';toast('1인칭 도보 시점');}else{playerAvatar.position.set(camera.position.x,metroGround(camera.position.x,camera.position.z),camera.position.z);$('viewToggle').textContent='시점: 3인칭';toast('3인칭 백뷰 시점');}}
 $('viewToggle').onclick=()=>setViewMode();
 function summonCar(){
@@ -510,7 +510,7 @@ expansionStyle.textContent=`
 `;
 document.head.appendChild(expansionStyle);
 const garageToggle=document.createElement('button');garageToggle.id='garageToggle';garageToggle.textContent='🚘 차량 소환';document.body.appendChild(garageToggle);
-const garage=document.createElement('div');garage.id='garage';garage.innerHTML='<h3>한국형 차량 차고</h3><div id="garageButtons"></div><small>단축키 1~6 · 가까이서 F 탑승<br>Y: 시점 전환 · E: 상호작용</small>';document.body.appendChild(garage);garage.style.display='none';
+const garage=document.createElement('div');garage.id='garage';garage.innerHTML='<h3>한국형 차량 차고</h3><div id="garageButtons"></div><small>단축키 1~6 · 가까이서 F 탑승<br>Y: 시점 전환 · E: 상호작용</small>';document.body.appendChild(garage);garage.style.display='block';
 garageToggle.onclick=()=>garage.style.display=garage.style.display==='none'?'block':'none';
 const vehicleCatalog=[
  {name:'중형 세단',color:0xd9dde1,w:1.9,l:4.6,type:'sedan'},
