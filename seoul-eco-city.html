@@ -119,6 +119,8 @@ function addTarget(kind,x,z){const g=new THREE.Group();g.position.set(x,0,z);g.u
 
 // Procedural pedestrian people: no Michelle, Soldier, robot, dance or external character assets.
 const npcs=[],vehicles=[],trainCars=[],underpassLights=[];
+// One existing traffic-car object is reassigned as the player's reusable electric car.
+let playerCar=null,carSummoned=false,driving=false,carSpeed=0;
 const personPalette=[0x315a78,0x7d4537,0x526b4b,0x4a4b59,0xb28a42,0x8b526e,0x3c7777];
 function humanPart(parent,geometry,material,x,y,z){const m=new THREE.Mesh(geometry,material);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m}
 function makePedestrian(index){
@@ -176,6 +178,7 @@ function createTraffic(gltf){
     const wheels=[];root.traverse(o=>{if(o.isMesh&&/wheel|tire|tyre|rim/i.test(o.name))wheels.push(o)});
     vehicles.push({root,dir,lane,speed:8.5+(i%3),base:8.5+(i%3),wheels,underpass:i===1||i===2});
   });
+  setupPlayerCar();
   $('traffic').textContent='🚘 차량 '+vehicles.length+'대 · 8차선';
 }
 function fallbackTraffic(){
@@ -184,7 +187,14 @@ function fallbackTraffic(){
     const body=new THREE.Mesh(new THREE.BoxGeometry(1.9,.62,4.4),paint);body.position.y=.72;root.add(body);
     const cabin=new THREE.Mesh(new THREE.BoxGeometry(1.55,.68,2.2),new THREE.MeshPhysicalMaterial({color:0x17232c,metalness:.3,roughness:.18}));cabin.position.set(0,1.35,-.1);root.add(cabin);
     const dir=i<4?1:-1,lane=[-14.3,-10.2,-6.1,-2,2,6.1,10.2,14.3][i];root.position.set(lane,0,-105+(i%4)*55);root.rotation.y=dir>0?Math.PI:0;scene.add(root);vehicles.push({root,dir,lane,speed:8,base:8,wheels:[],underpass:i===1||i===5});}
+  setupPlayerCar();
   $('traffic').textContent='🚘 대체 차량 '+vehicles.length+'대';
+}
+function setupPlayerCar(){
+  if(playerCar||!vehicles.length)return;
+  // Reuse the first already-created car mesh/group; remove it from autonomous traffic.
+  const v=vehicles.shift();playerCar=v;carSpeed=0;playerCar.root.visible=false;
+  playerCar.root.position.set(0,0,0);
 }
 loader.load(FERRARI_URL,createTraffic,undefined,e=>{console.warn('Ferrari GLB 로드 실패',e);fallbackTraffic()});
 
@@ -247,8 +257,46 @@ function setViewMode(next){viewMode=(next+3)%3;if(controls.isLocked)controls.unl
   else{camera.position.set(58,42,82);orbit.target.set(0,0,0);orbit.update();$('viewToggle').textContent='시점: 자유 시점';toast('자유 시점 · 마우스로 회전 및 확대')}
 }
 $('viewToggle').onclick=()=>setViewMode(viewMode+1);
-addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='Space')e.preventDefault();if(e.code==='KeyE')interact();if(e.code==='KeyV')setViewMode(viewMode+1)});addEventListener('keyup',e=>keys[e.code]=false);
-function interact(){if(!controls.isLocked)return;let best=3.8,target=null;for(const t of targets)if(!t.userData.done){const d=camera.position.distanceTo(t.position);if(d<best){best=d;target=t}}if(!target){toast('목표물 가까이 다가가세요.');return}target.userData.done=true;const kind=target.userData.kind;scene.remove(target);if(kind==='trash')trashCount++;else{treeCount++;makeTree(target.position.x,target.position.z)}const pct=Math.round((trashCount+treeCount)/16*100);$('trashHud').textContent='🗑️ '+trashCount+'/10';$('treeHud').textContent='🌳 '+treeCount+'/6';$('score').textContent='🌱 '+pct+'%';$('bar').style.width=pct+'%';$('tasks').textContent='쓰레기 수거 '+trashCount+'/10 · 나무 심기 '+treeCount+'/6';toast(kind==='trash'?'쓰레기를 수거했어요!':'나무를 심었어요!')}
+function summonCar(){
+  if(driving)return;
+  if(!playerCar){toast('자동차를 불러오는 중입니다. 잠시 후 다시 눌러 주세요.');return;}
+  const p=getWalkPosition(),dir=new THREE.Vector3();
+  if(viewMode===1){dir.set(0,0,-1).applyAxisAngle(new THREE.Vector3(0,1,0),playerAvatar.rotation.y);}
+  else{camera.getWorldDirection(dir);dir.y=0;dir.normalize();}
+  if(dir.lengthSq()<.001)dir.set(0,0,-1);
+  const pos=p.clone().add(dir.multiplyScalar(3.6));
+  playerCar.root.position.set(pos.x,metroGround(pos.x,pos.z),pos.z);
+  playerCar.root.rotation.y=Math.atan2(-dir.x,-dir.z);
+  playerCar.root.visible=true;carSummoned=true;carSpeed=0;
+  toast('친환경 전기차가 소환되었습니다! (F키로 탑승)');
+}
+function toggleCar(){
+  if(driving){
+    driving=false;carSpeed=0;
+    const yaw=playerCar.root.rotation.y;
+    const left=new THREE.Vector3(-2.2,0,0).applyAxisAngle(new THREE.Vector3(0,1,0),yaw);
+    const x=playerCar.root.position.x+left.x,z=playerCar.root.position.z+left.z;
+    const floor=metroGround(x,z);
+    playerAvatar.position.set(x,floor,z);playerAvatar.rotation.y=yaw;
+    camera.position.set(x,floor+1.68,z);camera.rotation.set(0,yaw,0);
+    viewMode=0;playerAvatar.visible=false;
+    keys.KeyW=keys.KeyA=keys.KeyS=keys.KeyD=false;
+    $('viewToggle').textContent='시점: 1인칭';
+    $('hint').textContent='하차했습니다 · 화면 클릭 후 마우스 시점 조작 · WASD 이동 · V 차량 소환';
+    toast('차량에서 하차했습니다.');
+    return;
+  }
+  if(!carSummoned||!playerCar||!playerCar.root.visible){toast('먼저 V 키로 자동차를 소환하세요.');return;}
+  const d=getWalkPosition().distanceTo(playerCar.root.position);
+  if(d>4.2){toast('자동차 가까이 이동하세요.');return;}
+  if(controls.isLocked)controls.unlock();
+  driving=true;carSpeed=0;playerAvatar.visible=false;
+  $('hint').textContent='운전 중 · WASD/방향키 주행 · F 하차';
+  toast('전기차에 탑승했습니다!');
+}
+addEventListener('keydown',e=>{if(e.repeat)return;keys[e.code]=true;if(e.code==='Space')e.preventDefault();if(e.code==='KeyE')interact();if(e.code==='KeyV')summonCar();if(e.code==='KeyF')toggleCar();if(e.code==='KeyV'&&false)setViewMode(viewMode+1)});addEventListener('keyup',e=>keys[e.code]=false);
+function getWalkPosition(){return viewMode===1?playerAvatar.position:camera.position;}
+function interact(){if(driving)return;if(viewMode===0&&!controls.isLocked)return;const walkPos=getWalkPosition();let best=3.8,target=null;for(const t of targets)if(!t.userData.done){const d=walkPos.distanceTo(t.position);if(d<best){best=d;target=t}}if(!target){toast('목표물 가까이 다가가세요.');return}target.userData.done=true;const kind=target.userData.kind;scene.remove(target);if(kind==='trash')trashCount++;else{treeCount++;makeTree(target.position.x,target.position.z)}const pct=Math.round((trashCount+treeCount)/16*100);$('trashHud').textContent='🗑️ '+trashCount+'/10';$('treeHud').textContent='🌳 '+treeCount+'/6';$('score').textContent='🌱 '+pct+'%';$('bar').style.width=pct+'%';$('tasks').textContent='쓰레기 수거 '+trashCount+'/10 · 나무 심기 '+treeCount+'/6';toast(kind==='trash'?'쓰레기를 수거했어요!':'나무를 심었어요!')}
 const audio={ctx:null,on:false};function beep(f,d){if(!audio.on)return;if(!audio.ctx)audio.ctx=new AudioContext();const o=audio.ctx.createOscillator(),g=audio.ctx.createGain();o.frequency.value=f;g.gain.setValueAtTime(.05,audio.ctx.currentTime);g.gain.exponentialRampToValueAtTime(.001,audio.ctx.currentTime+d);o.connect(g);g.connect(audio.ctx.destination);o.start();o.stop(audio.ctx.currentTime+d)}
 $('sound').onclick=()=>{audio.on=!audio.on;$('sound').textContent=audio.on?'🔊 소리 끄기':'🔇 소리 켜기';if(audio.on){if(!audio.ctx)audio.ctx=new AudioContext();audio.ctx.resume();beep(660,.12)}};
 const clock=new THREE.Clock();
@@ -267,7 +315,7 @@ function update(dt){
   if(v.underpass){const z=v.root.position.z,depth=(z> -65&&z< -37)?THREE.MathUtils.mapLinear(z,-65,-37,0,-4.6):(z>=-37&&z<=37)?-4.6:(z>37&&z<65)?THREE.MathUtils.mapLinear(z,37,65,-4.6,0):0;v.root.position.y=depth;}
   v.wheels.forEach(w=>w.rotation.x+=dt*v.speed*v.dir*1.4);}
  const trainTravel=(Math.sin(elapsed*.16)*70);trainRoot.position.z=-trainTravel;trainRoot.children.forEach((car,i)=>{car.position.z=-i*13.4});
- if(viewMode===1){
+ if(viewMode===1&&!driving){
   const f=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0),side=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0);
   const forward=new THREE.Vector3(0,0,-1).applyAxisAngle(new THREE.Vector3(0,1,0),playerAvatar.rotation.y);
   const right=new THREE.Vector3().crossVectors(forward,new THREE.Vector3(0,1,0)).normalize();
@@ -276,13 +324,35 @@ function update(dt){
   if(keys.Space&&onGround){vy=7;onGround=false}vy-=18*dt;playerAvatar.position.y=Math.max(0,playerAvatar.position.y+vy*dt);
   const playerFloor=metroGround(playerAvatar.position.x,playerAvatar.position.z);if(playerAvatar.position.y<playerFloor){playerAvatar.position.y=playerFloor;vy=0;onGround=true}
  }
- if(controls.isLocked){const f=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0),side=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0),forward=new THREE.Vector3();camera.getWorldDirection(forward);forward.y=0;forward.normalize();const right=new THREE.Vector3().crossVectors(forward,new THREE.Vector3(0,1,0)).normalize();const move=forward.multiplyScalar(f).add(right.multiplyScalar(side));if(move.lengthSq())controls.getObject().position.add(move.normalize().multiplyScalar(6.2*dt));
+ if(controls.isLocked&&!driving){const f=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0),side=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0),forward=new THREE.Vector3();camera.getWorldDirection(forward);forward.y=0;forward.normalize();const right=new THREE.Vector3().crossVectors(forward,new THREE.Vector3(0,1,0)).normalize();const move=forward.multiplyScalar(f).add(right.multiplyScalar(side));if(move.lengthSq())controls.getObject().position.add(move.normalize().multiplyScalar(6.2*dt));
   vy-=18*dt;camera.position.y+=vy*dt;const floorY=metroGround(camera.position.x,camera.position.z)+1.68;if(camera.position.y<floorY){camera.position.y=floorY;vy=0;onGround=true}
   if(viewMode===1){playerAvatar.position.copy(controls.getObject().position);playerAvatar.rotation.y=camera.rotation.y;camera.position.y=1.68;}
   let near=null,dist=4;for(const t of targets)if(!t.userData.done){const d=camera.position.distanceTo(t.position);if(d<dist){dist=d;near=t}}
   $('hint').textContent=near?'E 키: '+(near.userData.kind==='trash'?'쓰레기 수거':'나무 심기'):'WASD/방향키 이동 · SPACE 점프 · E 상호작용 · V 시점 전환';
+ }else if(driving&&playerCar){
+  const f=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0);
+  const steer=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0);
+  const targetSpeed=f>0?19:f<0?-8:0;
+  carSpeed=THREE.MathUtils.damp(carSpeed,targetSpeed,f===0?3.8:2.2,dt);
+  playerCar.root.rotation.y+=steer*dt*(.75+Math.min(Math.abs(carSpeed),19)*.045)*(carSpeed<0?-1:1);
+  const forward=new THREE.Vector3(0,0,-1).applyAxisAngle(new THREE.Vector3(0,1,0),playerCar.root.rotation.y);
+  playerCar.root.position.addScaledVector(forward,carSpeed*dt);
+  playerCar.root.position.x=THREE.MathUtils.clamp(playerCar.root.position.x,-19,19);
+  playerCar.root.position.z=THREE.MathUtils.clamp(playerCar.root.position.z,-123,123);
+  playerCar.root.position.y=metroGround(playerCar.root.position.x,playerCar.root.position.z);
+  if(playerCar.wheels)playerCar.wheels.forEach(w=>w.rotation.x+=dt*carSpeed*1.4);
+  const cp=playerCar.root.position,yaw=playerCar.root.rotation.y;
+  const offset=new THREE.Vector3(0,4.1,8.5).applyAxisAngle(new THREE.Vector3(0,1,0),yaw);
+  camera.position.lerp(new THREE.Vector3(cp.x+offset.x,cp.y+4.1,cp.z+offset.z),.16);
+  camera.lookAt(cp.x,cp.y+1.15,cp.z);
  }else if(viewMode===1){const p=playerAvatar.position;const offset=new THREE.Vector3(0,3.2,7).applyAxisAngle(new THREE.Vector3(0,1,0),playerAvatar.rotation.y);camera.position.lerp(new THREE.Vector3(p.x+offset.x,metroGround(p.x,p.z)+3.1,p.z+offset.z),.12);camera.lookAt(p.x,metroGround(p.x,p.z)+1.05,p.z);}
  else if(viewMode===2)orbit.update();
+ if(!driving){
+  const p=getWalkPosition();let nearCar=carSummoned&&playerCar? p.distanceTo(playerCar.root.position):Infinity;
+  if(nearCar<=4.2)$('hint').textContent='[F] 차량 탑승 · WASD 이동 · V 자동차 소환';
+  else if(viewMode===0&&!controls.isLocked)$('hint').textContent='화면 클릭 후 마우스 시점 조작 · WASD 이동 · SPACE 점프 · V 자동차 소환';
+  else if(viewMode===1)$('hint').textContent='WASD/방향키 이동 · SPACE 점프 · E 상호작용 · V 자동차 소환';
+ }
 }function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.04);update(dt);composer.render()}
 renderer.domElement.addEventListener('click',()=>{if(viewMode===0&&!controls.isLocked)controls.lock()});
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);composer.setSize(innerWidth,innerHeight)});
