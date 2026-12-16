@@ -41,7 +41,7 @@ import {OutputPass} from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/js
 const $=id=>document.getElementById(id);
 function toast(msg){const el=$('toast');el.textContent=msg;el.style.opacity=1;clearTimeout(toast.t);toast.t=setTimeout(()=>el.style.opacity=0,2300)}
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x9bb8c7);scene.fog=new THREE.FogExp2(0x9bb8c7,.0029);
-const camera=new THREE.PerspectiveCamera(72,innerWidth/innerHeight,.1,800);camera.position.set(0,1.68,96);
+const camera=new THREE.PerspectiveCamera(72,innerWidth/innerHeight,.1,1000);camera.position.set(0,1.68,96);
 const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
 renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;
@@ -81,7 +81,7 @@ const brickMat=new THREE.MeshStandardMaterial({map:brick,roughness:.88});
 const darkMat=new THREE.MeshStandardMaterial({color:0x26343b,roughness:.55,metalness:.45});
 function plane(w,d,mat,x,y,z){const m=new THREE.Mesh(new THREE.PlaneGeometry(w,d),mat);m.rotation.x=-Math.PI/2;m.position.set(x,y,z);m.receiveShadow=true;scene.add(m);return m}
 function box(w,h,d,mat,x,y,z){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;scene.add(m);return m}
-plane(210,260,new THREE.MeshStandardMaterial({color:0x4d6054,roughness:1}),0,-.3,0);plane(42,250,asphaltMat,0,0,0);
+plane(820,820,new THREE.MeshStandardMaterial({color:0x4d6054,roughness:1}),0,-.3,0);plane(42,250,asphaltMat,0,0,0);
 const lanePaint=new THREE.MeshBasicMaterial({color:0xf2e8c7});
 for(let z=-120;z<125;z+=8)for(const x of [-10,-5,5,10])box(.14,.025,3.8,lanePaint,x,.025,z);
 for(let z=-120;z<125;z+=12){box(.32,.42,2.2,new THREE.MeshStandardMaterial({color:0xd9d9d1}),0,.21,z)}
@@ -110,7 +110,39 @@ for(const side of [-1,1])for(let i=0;i<6;i++){const z=-85+i*31,x=side*31;box(9,2
 const bark=new THREE.MeshStandardMaterial({color:0x59412e,roughness:1}),leafMats=[0x315f3d,0x477b49,0x638d50].map(c=>new THREE.MeshStandardMaterial({color:c,roughness:1}));
 for(let z=-108;z<=108;z+=15)for(const side of [-1,1]){const x=side*29;const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.13,.22,2.8,10),bark);trunk.position.set(x,1.4,z);trunk.castShadow=true;scene.add(trunk);for(let j=0;j<9;j++){const crown=new THREE.Mesh(new THREE.IcosahedronGeometry(.85+Math.random()*.45,2),leafMats[j%3]);crown.position.set(x+(Math.random()-.5)*1.5,2.5+Math.random()*2,z+(Math.random()-.5)*1.5);crown.castShadow=true;scene.add(crown)}}
 const lamps=[];for(let z=-108;z<=108;z+=24)for(const side of [-1,1]){const x=side*22.8;box(.16,6,.16,darkMat,x,3,z);box(1.1,.12,.16,darkMat,x+(side<0?.45:-.45),5.8,z);const light=new THREE.PointLight(0xffd7a0,0,17);light.position.set(x+(side<0?.8:-.8),5.6,z);scene.add(light);lamps.push(light)}
-// Game objectives are intentionally separate from the traffic and pedestrian assets.
+
+// SEOUL LANDMARKS: procedural Gwanghwamun plaza and Namsangol Hanok Village.
+const stoneMat=new THREE.MeshStandardMaterial({color:0xaaa99f,roughness:.94}),woodMat=new THREE.MeshStandardMaterial({color:0x593a25,roughness:.84}),whiteWall=new THREE.MeshStandardMaterial({color:0xe5dfcc,roughness:.94}),roofMat=new THREE.MeshStandardMaterial({color:0x26343a,roughness:.82}),dancheongMat=new THREE.MeshStandardMaterial({color:0x176b60});
+function lmBox(p,w,h,d,m,x,y,z){const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;p.add(o);return o}
+function lmRoof(p,x,y,z,w,d){const g=new THREE.Group();g.position.set(x,y,z);p.add(g);lmBox(g,w,.25,d,roofMat,0,.15,0);lmBox(g,w+.9,.15,.22,dancheongMat,0,.04,d/2);lmBox(g,w+.9,.15,.22,dancheongMat,0,.04,-d/2);const ridge=new THREE.Mesh(new THREE.CylinderGeometry(.13,.13,w,8),stoneMat);ridge.rotation.z=Math.PI/2;ridge.position.y=.4;g.add(ridge);return g}
+function addGwanghwamun(){
+ const a=new THREE.Group();a.position.set(0,0,-172);scene.add(a);
+ lmBox(a,100,.2,76,pavementMat,0,.05,28);
+ const sh=new THREE.Shape();sh.moveTo(-29,0);sh.lineTo(29,0);sh.lineTo(29,7);sh.lineTo(-29,7);sh.closePath();
+ for(const x of [-18,0,18]){const h=new THREE.Path();h.moveTo(x-5,0);h.lineTo(x-5,3);h.absarc(x,3,5,Math.PI,0,true);h.lineTo(x+5,0);h.closePath();sh.holes.push(h)}
+ const gate=new THREE.Mesh(new THREE.ExtrudeGeometry(sh,{depth:3.5,bevelEnabled:true,bevelSize:.1,bevelThickness:.1,bevelSegments:2}),stoneMat);gate.position.z=0;gate.castShadow=true;a.add(gate);
+ for(const x of [-27,-9,9,27])lmBox(a,1,8,4,stoneMat,x,4,1.5);
+ lmBox(a,59,.6,5,woodMat,0,7.3,1.5);
+ for(const x of [-22,-11,0,11,22]){lmBox(a,.75,5.2,.75,woodMat,x,9.9,1.5);lmBox(a,.9,.3,1,dancheongMat,x,12.4,1.5)}
+ lmBox(a,50,.5,4,woodMat,0,12.5,1.5);lmRoof(a,0,14.5,1.5,60,9);
+ const plaque=document.createElement('canvas');plaque.width=512;plaque.height=128;const c=plaque.getContext('2d');c.fillStyle='#4a3021';c.fillRect(0,0,512,128);c.fillStyle='#f3dfad';c.font='bold 68px serif';c.textAlign='center';c.fillText('光化門',256,88);
+ const tex=new THREE.CanvasTexture(plaque);tex.colorSpace=THREE.SRGBColorSpace;const sign=new THREE.Mesh(new THREE.PlaneGeometry(5,1.2),new THREE.MeshBasicMaterial({map:tex}));sign.position.set(0,10.2,-.8);a.add(sign);
+}
+function addHanokVillage(){
+ const v=new THREE.Group();v.position.set(150,0,150);scene.add(v);lmBox(v,112,.18,104,new THREE.MeshStandardMaterial({color:0x9b927d}),0,.02,0);
+ for(const x of [-56,56])lmBox(v,.8,1.5,104,stoneMat,x,.75,0);for(const z of [-52,52])lmBox(v,112,.8,.8,stoneMat,0,.4,z);
+ const spots=[[-31,-28],[-7,-30],[25,-27],[-30,22],[-4,29],[27,22]];
+ spots.forEach((p,i)=>{const h=new THREE.Group();h.position.set(p[0],0,p[1]);v.add(h);const w=i%2?13:15,d=11;
+  lmBox(h,w,.18,d,stoneMat,0,.15,0);lmBox(h,w-.6,2.2,.2,whiteWall,0,1.3,-d/2);lmBox(h,w-.6,2.2,.2,whiteWall,0,1.3,d/2);
+  for(const x of [-w/2+.3,w/2-.3])for(const z of [-d/2+.3,d/2-.3])lmBox(h,.28,3,.28,woodMat,x,1.5,z);
+  lmBox(h,w+.5,.2,.25,woodMat,0,2.55,0);lmRoof(h,0,2.9,0,w+2,d+2);
+ });
+ // Traditional pavilion beside a small pond.
+ const pond=new THREE.Mesh(new THREE.CylinderGeometry(8,8,.2,36),new THREE.MeshStandardMaterial({color:0x426f78,roughness:.2}));pond.position.set(0,.2,0);v.add(pond);
+ const p=new THREE.Group();v.add(p);for(const x of [-4,4])for(const z of [-3,3])lmBox(p,.35,3.4,.35,woodMat,x,1.7,z);lmBox(p,9,.25,7,woodMat,0,3.4,0);lmRoof(p,0,3.7,0,11,9);
+}
+addGwanghwamun();addHanokVillage();
+\n// Game objectives are intentionally separate from the traffic and pedestrian assets.
 const targets=[];const trashMat=new THREE.MeshStandardMaterial({color:0x9bb5bb,metalness:.72,roughness:.3});
 function makeTree(x,z){const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.13,.2,2.1,9),bark);trunk.position.set(x,1.05,z);scene.add(trunk);for(let i=0;i<8;i++){const c=new THREE.Mesh(new THREE.IcosahedronGeometry(.9+Math.random()*.3,2),leafMats[i%3]);c.position.set(x+(Math.random()-.5),2.3+Math.random()*1.1,z+(Math.random()-.5));c.castShadow=true;scene.add(c)}}
 function addTarget(kind,x,z){const g=new THREE.Group();g.position.set(x,0,z);g.userData={kind,done:false};scene.add(g);if(kind==='trash'){const can=new THREE.Mesh(new THREE.CylinderGeometry(.18,.2,.5,16),trashMat);can.position.y=.25;g.add(can)}else{const soil=new THREE.Mesh(new THREE.CylinderGeometry(.8,1,.16,20),new THREE.MeshStandardMaterial({color:0x60452d}));soil.position.y=.08;g.add(soil)}const ring=new THREE.Mesh(new THREE.TorusGeometry(.9,.05,8,28),new THREE.MeshBasicMaterial({color:kind==='trash'?0x6adfff:0x8cff9d}));ring.rotation.x=Math.PI/2;ring.position.y=.12;g.add(ring);targets.push(g)}
@@ -198,7 +230,17 @@ function setupPlayerCar(){
 }
 loader.load(FERRARI_URL,createTraffic,undefined,e=>{console.warn('Ferrari GLB 로드 실패',e);fallbackTraffic()});
 
-// Underpass: lowered carriageway, concrete retaining walls, roof and illuminated ramp approaches.
+// Car underpass: east-west X axis at Y=-6m; metro remains north-south at Y=-14m.
+const tunnelRoadMat=new THREE.MeshStandardMaterial({color:0x292e32,roughness:.92});
+const tunnelConcrete=new THREE.MeshStandardMaterial({color:0x737a7d,roughness:.92});
+plane(230,12,tunnelRoadMat,0,-6.05,0);
+for(const z of [-6.3,6.3])box(230,6.2,.65,tunnelConcrete,0,-3,z);
+box(230,.55,13,tunnelConcrete,0,-.25,0);
+for(let x=-108;x<=108;x+=12){box(.35,.12,2.1,new THREE.MeshStandardMaterial({color:0xffe6b5,emissive:0xffc978,emissiveIntensity:2}),x,-5.55,0)}
+function xRamp(x1,x2,y1,y2){const len=Math.hypot(x2-x1,y2-y1),m=new THREE.Mesh(new THREE.BoxGeometry(len,.36,12),tunnelRoadMat);m.position.set((x1+x2)/2,(y1+y2)/2,0);m.rotation.z=Math.atan2(y2-y1,x2-x1);scene.add(m)}
+xRamp(-145,-115,0,-6);xRamp(115,145,-6,0);
+// Metro route: north-south Z axis at Y=-14m, eight metres below the road tunnel.
+
 const tunnelRoadMat=new THREE.MeshStandardMaterial({color:0x292e32,roughness:.92});
 const tunnelConcrete=new THREE.MeshStandardMaterial({color:0x737a7d,roughness:.92});
 plane(11,82,tunnelRoadMat,-10.2,-4.6,0);
@@ -214,7 +256,7 @@ for(const z of [-50,50])for(const x of [-16,-4.4])box(.45,2.7,12,tunnelConcrete,
 const railMat=new THREE.MeshStandardMaterial({color:0x555b60,metalness:.8,roughness:.35});
 const sleeperMat=new THREE.MeshStandardMaterial({color:0x493e34,roughness:.95});
 const glassRoof=new THREE.MeshPhysicalMaterial({color:0x9ed8e8,transparent:true,opacity:.19,roughness:.12,metalness:.2,side:THREE.DoubleSide,depthWrite:false});
-const stationY=-13.2;
+const stationY=-14.0;
 plane(16,220,new THREE.MeshStandardMaterial({color:0x20282d,roughness:.95}),0,stationY-1,0);
 for(const x of [-3.1,3.1]){const rail=new THREE.Mesh(new THREE.BoxGeometry(.16,.16,220),railMat);rail.position.set(x,stationY,-0);scene.add(rail)}
 for(let z=-108;z<110;z+=2.2)box(7,.16,.35,sleeperMat,0,stationY-.12,z);
@@ -247,7 +289,7 @@ for(const z of [-3.1,3.1])box(16.4,6.5,.35,stairWallMat,16.5,-3.2,z);
 for(let i=0;i<16;i++){const x=24.1-i;const y=-(i+.5)*.75;box(1.05,.12,5.1,stairMat,x,y,0)}
 const stationSignMat=new THREE.MeshStandardMaterial({color:0x123c50,emissive:0x0b2836,emissiveIntensity:.5});
 box(4,.8,.18,stationSignMat,20,2.5,-3.45);
-function metroGround(x,z){if(x>=8.5&&x<=24.5&&Math.abs(z)<=2.9)return -(24.5-x)*.75;if(Math.abs(x)<=9.1&&Math.abs(z)<=75)return -11.8;return 0}
+function metroGround(x,z){if(Math.abs(z)<=6.8&&Math.abs(x)<=115){if(Math.abs(x)>95)return -6*(1-(Math.abs(x)-95)/20);return -6;}if(x>=8.5&&x<=24.5&&Math.abs(z)<=2.9)return -(24.5-x)*.75;if(Math.abs(x)<=9.1&&Math.abs(z)<=75)return -14.4;return 0}
 const orbit=new OrbitControls(camera,renderer.domElement);orbit.enabled=false;orbit.target.set(0,0,0);orbit.enableDamping=true;
 const controls=new PointerLockControls(camera,renderer.domElement),keys={};let vy=0,onGround=true,elapsed=0,trashCount=0,treeCount=0,viewMode=0;const playerAvatar=new THREE.Group();scene.add(playerAvatar);
 const playerBody=makePedestrian(999);npcs.pop();scene.remove(playerBody.root);playerAvatar.add(playerBody.root);playerBody.root.position.set(0,0,0);playerAvatar.visible=false;
