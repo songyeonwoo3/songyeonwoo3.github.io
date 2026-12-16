@@ -165,8 +165,8 @@ const personPalette=[0x315a78,0x7d4537,0x526b4b,0x4a4b59,0xb28a42,0x8b526e,0x3c7
 function humanPart(parent,geometry,material,x,y,z){const m=new THREE.Mesh(geometry,material);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;parent.add(m);return m}
 function makePedestrian(index){
   const root=new THREE.Group(),skin=new THREE.MeshStandardMaterial({color:[0xd7a783,0xc99572,0xe0b995][index%3],roughness:.8});
-  const shirt=new THREE.MeshStandardMaterial({color:personPalette[index%personPalette.length],roughness:.82});
-  const pants=new THREE.MeshStandardMaterial({color:[0x293746,0x3c4148,0x4d514c,0x252c35][index%4],roughness:.9});
+  const shirt=new THREE.MeshStandardMaterial({color:personPalette[Math.floor(Math.random()*personPalette.length)],roughness:.82});
+  const pants=new THREE.MeshStandardMaterial({color:[0x293746,0x3c4148,0x4d514c,0x252c35,0x66513d][Math.floor(Math.random()*5)],roughness:.9});
   const shoe=new THREE.MeshStandardMaterial({color:0x242629,roughness:.8});
   // Overall measured height: exactly 1.75 world units from sole to head top.
   const body=new THREE.Group();root.add(body);
@@ -176,6 +176,11 @@ function makePedestrian(index){
   humanPart(body,new THREE.SphereGeometry(.125,18,16),skin,0,1.59,0);
   const hair=new THREE.MeshStandardMaterial({color:[0x241d19,0x34251e,0x514035][index%3],roughness:1});
   humanPart(body,new THREE.SphereGeometry(.128,16,12,0,Math.PI*2,0,Math.PI*.58),hair,0,1.625,0);
+  const eyeMat=new THREE.MeshStandardMaterial({color:0x211b18});
+  for(const ex of [-.045,.045])humanPart(body,new THREE.SphereGeometry(.012,8,6),eyeMat,ex,1.595,.116);
+  const mouth=new THREE.Mesh(new THREE.SphereGeometry(.018,8,6),new THREE.MeshStandardMaterial({color:0x7d3f39}));
+  mouth.position.set(0,1.55,.119);mouth.scale.set(1,Math.random()<.25?1.35:.55,.35);body.add(mouth);
+  root.userData.expression=['기쁨','무표정','피곤함','놀람'][Math.floor(Math.random()*4)];
   const makeLimb=(isArm,side)=>{
     const pivot=new THREE.Group();pivot.position.set(side*(isArm?.235:.105),isArm?1.31:.78,0);body.add(pivot);
     const len=isArm?.34:.39,mat=isArm?shirt:pants;
@@ -435,7 +440,157 @@ function update(dt){
   else if(viewMode===0&&!controls.isLocked)$('hint').textContent='화면 클릭 후 마우스 시점 조작 · WASD 이동 · SPACE 점프 · V 자동차 소환';
   else if(viewMode===1)$('hint').textContent='WASD/방향키 이동 · SPACE 점프 · E 상호작용 · V 자동차 소환';
  }
-}function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.04);update(dt);composer.render()}
+}
+/* ===== SEOUL ECO CITY EXPANSION PACK ===== */
+const expansionStyle=document.createElement('style');
+expansionStyle.textContent=`
+#garage{position:fixed;right:14px;top:74px;z-index:20;width:210px;padding:12px;border:1px solid #9dd6e777;border-radius:14px;background:#071722e8;color:#fff;font:13px Arial;box-shadow:0 8px 30px #0008;backdrop-filter:blur(8px)}
+#garage h3{margin:0 0 8px;font-size:15px}#garage button{width:100%;margin:3px 0;padding:8px;border:1px solid #ffffff44;border-radius:8px;background:#1b3948;color:#fff;text-align:left;cursor:pointer}
+#garage button:hover{background:#286079}#garage small{display:block;color:#b9d5df;margin-top:7px;line-height:1.5}
+#garageToggle{position:fixed;right:14px;top:14px;z-index:21;padding:9px 12px;border-radius:10px;border:1px solid #ffffff55;background:#102b3a;color:white}
+`;
+document.head.appendChild(expansionStyle);
+const garageToggle=document.createElement('button');garageToggle.id='garageToggle';garageToggle.textContent='🚘 차량 소환';document.body.appendChild(garageToggle);
+const garage=document.createElement('div');garage.id='garage';garage.innerHTML='<h3>한국형 차량 차고</h3><div id="garageButtons"></div><small>단축키 1~6 · 가까이서 F 탑승<br>Y: 시점 전환 · E: 상호작용</small>';document.body.appendChild(garage);
+garageToggle.onclick=()=>garage.style.display=garage.style.display==='none'?'block':'none';
+const vehicleCatalog=[
+ {name:'중형 세단',color:0xd9dde1,w:1.9,l:4.6,type:'sedan'},
+ {name:'대형 SUV',color:0x263d4b,w:2.05,l:4.8,type:'suv'},
+ {name:'경차',color:0xe9bd36,w:1.65,l:3.35,type:'mini'},
+ {name:'서울 택시',color:0xf4d43b,w:1.9,l:4.5,type:'taxi'},
+ {name:'시내버스',color:0x287f73,w:2.45,l:10.2,type:'bus'},
+ {name:'소형 트럭',color:0x9ba6ad,w:2.05,l:5.5,type:'truck'}
+];
+const spawnedCars=[],apartmentColliders=[],escalatorBelts=[];
+function makeOccupant(parent,x,y,z,scale=1){
+ const g=new THREE.Group(),skin=new THREE.MeshStandardMaterial({color:0xd7a783}),coat=new THREE.MeshStandardMaterial({color:personPalette[Math.floor(Math.random()*personPalette.length)]});
+ const torso=new THREE.Mesh(new THREE.BoxGeometry(.28,.38,.18),coat);torso.position.y=.35;g.add(torso);
+ const head=new THREE.Mesh(new THREE.SphereGeometry(.115,12,10),skin);head.position.y=.64;g.add(head);
+ const hair=new THREE.Mesh(new THREE.SphereGeometry(.12,12,8,0,Math.PI*2,0,Math.PI*.55),new THREE.MeshStandardMaterial({color:0x28211e}));hair.position.y=.69;g.add(hair);
+ g.position.set(x,y,z);g.scale.setScalar(scale);parent.add(g);return g;
+}
+function makeSpawnCar(spec,index){
+ const root=new THREE.Group(),paint=new THREE.MeshPhysicalMaterial({color:spec.color,metalness:.42,roughness:.28,clearcoat:.8}),glass=new THREE.MeshPhysicalMaterial({color:0x182b35,metalness:.25,roughness:.16,transparent:true,opacity:.88});
+ const w=spec.w,l=spec.l;
+ const base=new THREE.Mesh(new THREE.BoxGeometry(w,.65,l),paint);base.position.y=.72;root.add(base);
+ const cabLen=spec.type==='bus'?l*.62:l*.48,cabH=spec.type==='bus'?1.25:.78;
+ const cab=new THREE.Mesh(new THREE.BoxGeometry(w*.86,cabH,cabLen),glass);cab.position.set(0,1.35,-.08);root.add(cab);
+ if(spec.type==='bus'){const stripe=new THREE.Mesh(new THREE.BoxGeometry(w+.015,.18,l*.88),new THREE.MeshStandardMaterial({color:0xe8e8df}));stripe.position.set(0,.92,0);root.add(stripe)}
+ if(spec.type==='taxi'){const roof=new THREE.Mesh(new THREE.BoxGeometry(.55,.16,.28),new THREE.MeshStandardMaterial({color:0xffffff,emissive:0x332a00}));roof.position.set(0,1.83,-.1);root.add(roof)}
+ if(spec.type==='truck'){const cargo=new THREE.Mesh(new THREE.BoxGeometry(w*.94,1.05,l*.35),new THREE.MeshStandardMaterial({color:0xb8c0c4}));cargo.position.set(0,1.55,-l*.29);root.add(cargo)}
+ const wheels=[];
+ for(const z of [-l*.34,l*.34])for(const x of [-w*.52,w*.52]){
+  const wheel=new THREE.Mesh(new THREE.CylinderGeometry(.34,.34,.18,16),new THREE.MeshStandardMaterial({color:0x151719,roughness:.9}));wheel.rotation.z=Math.PI/2;wheel.position.set(x,.38,z);root.add(wheel);wheels.push(wheel);
+ }
+ const steering=new THREE.Group();steering.position.set(-.38,1.25,-.38);const ring=new THREE.Mesh(new THREE.TorusGeometry(.18,.025,8,20),new THREE.MeshStandardMaterial({color:0x17191a,metalness:.5}));steering.add(ring);root.add(steering);
+ const driver=makeOccupant(root,-.36,.88,-.45,.88),passenger=makeOccupant(root,.38,.88,-.45,.88);
+ root.position.set(camera.position.x+2,0,camera.position.z-6);root.rotation.y=camera.rotation.y;
+ scene.add(root);const obj={root,wheels,steering,driver,passenger,spec,speed:0,ai:false,turn:0};spawnedCars.push(obj);playerCar=obj;carSummoned=true;toast(spec.name+' 소환 완료 · F 키로 탑승');
+ return obj;
+}
+function spawnCatalogCar(i){const spec=vehicleCatalog[i];if(!spec)return;makeSpawnCar(spec,i);garage.style.display='none'}
+vehicleCatalog.forEach((v,i)=>{const b=document.createElement('button');b.textContent=(i+1)+'. '+v.name; b.onclick=()=>spawnCatalogCar(i);$('garageButtons').appendChild(b)});
+const oldSummonCar=summonCar;
+summonCar=function(){spawnCatalogCar(0)};
+addEventListener('keydown',e=>{if(e.repeat)return;if(e.code>='Digit1'&&e.code<='Digit6')spawnCatalogCar(Number(e.code.slice(5))-1);if(e.code==='KeyG')garage.style.display=garage.style.display==='none'?'block':'none'});
+
+// Traffic signals: a two-phase junction at the main boulevard crossing.
+const signalMats=[0xff342d,0xffc52d,0x31d66b].map(c=>new THREE.MeshStandardMaterial({color:c,emissive:c,emissiveIntensity:.1}));
+const signalHeads=[];
+for(const x of [-18,18]){box(.22,6,.22,new THREE.MeshStandardMaterial({color:0x30383b}),x,3,0);const head=new THREE.Group();head.position.set(x,5.2,0);scene.add(head);for(let j=0;j<3;j++){const bulb=new THREE.Mesh(new THREE.SphereGeometry(.16,12,10),signalMats[j]);bulb.position.y=-j*.42;head.add(bulb)}signalHeads.push(head)}
+let junctionGreen=false;
+function updateExpansion(dt){
+ junctionGreen=Math.floor(elapsed/9)%2===0;
+ signalHeads.forEach(h=>h.children.forEach((b,i)=>{b.material=signalMats[i];b.material.emissiveIntensity=(i===(junctionGreen?2:0))?2.2:.08}));
+ for(const v of vehicles){
+  if(!v.root.userData.occupantsAdded){
+   v.root.userData.occupantsAdded=true;
+   makeOccupant(v.root,-.38,.92,-.38,.72);makeOccupant(v.root,.38,.92,-.38,.72);
+   const wheel=new THREE.Group();wheel.position.set(-.35,1.2,-.65);const ring=new THREE.Mesh(new THREE.TorusGeometry(.13,.018,7,16),new THREE.MeshStandardMaterial({color:0x111111}));wheel.add(ring);v.root.add(wheel);v.root.userData.steering=wheel;
+  }
+  const z=v.root.position.z,atCross=Math.abs(z)<23;
+  v.base=atCross&&!junctionGreen?0:Math.max(v.base||8,8);
+  if(v.root.userData.steering)v.root.userData.steering.rotation.z=Math.sin(elapsed*2.4+v.lane)*.08;
+ }
+ for(const c of spawnedCars){c.steering.rotation.z=Math.sin(elapsed*2.8)*.12;c.wheels.forEach(w=>{if(driving&&playerCar===c)w.rotation.x+=dt*carSpeed*1.4})}
+ // Apartment collision is resolved after player movement for both camera and avatar modes.
+ const p=viewMode===1?playerAvatar.position:camera.position;
+ if(!driving&&!metroRiding&&apartmentColliders.length){
+  for(const a of apartmentColliders){if(p.y<a.yMin||p.y>a.yMax)continue;
+   const inside=p.x>a.x1&&p.x<a.x2&&p.z>a.z1&&p.z<a.z2;
+   if(inside){const dx=Math.min(p.x-a.x1,a.x2-p.x),dz=Math.min(p.z-a.z1,a.z2-p.z);if(dx<dz)p.x=p.x-a.x1<a.x2-p.x?a.x1-.35:a.x2+.35;else p.z=p.z-a.z1<a.z2-p.z?a.z1-.35:a.z2+.35}
+  }
+ }
+ escalatorBelts.forEach((b)=>{b.position.y=b.baseY+Math.sin(elapsed*3+b.phase)*.025});
+}
+
+// Build Seoul Station and Hongdae station identity areas linked to the existing rideable metro.
+function stationSign(name,x,z){
+ const panel=new THREE.Mesh(new THREE.BoxGeometry(10,.9,.18),new THREE.MeshStandardMaterial({color:0x075c51,roughness:.6}));panel.position.set(x,3,z);scene.add(panel);
+ const canvas=document.createElement('canvas');canvas.width=512;canvas.height=96;const ctx=canvas.getContext('2d');ctx.fillStyle='#ffffff';ctx.font='bold 42px sans-serif';ctx.textAlign='center';ctx.fillText(name,256,64);
+ const tex=new THREE.CanvasTexture(canvas);const label=new THREE.Mesh(new THREE.PlaneGeometry(9.6,.72),new THREE.MeshBasicMaterial({map:tex,transparent:true}));label.position.set(x,3,z+.105);scene.add(label);
+}
+stationSign('서울역 · SEOUL STATION',0,-650);
+stationSign('홍대입구역 · HONGIK UNIV.',0,650);
+for(const endZ of [-1090,1090]){box(18,10,1,new THREE.MeshStandardMaterial({color:0x3c4549}),0,-11,endZ)}
+// Nine numbered Hongdae street entrances, each with a stair shaft and moving escalator steps.
+for(let i=1;i<=9;i++){
+ const angle=(i-1)*Math.PI*2/9,x=Math.cos(angle)*24,z=650+Math.sin(angle)*24;
+ const canopy=box(5,.35,4,new THREE.MeshStandardMaterial({color:0x315d68,metalness:.25}),x,2.8,z);
+ box(5,.16,4,new THREE.MeshStandardMaterial({color:0x777f82}),x,.1,z);
+ const sign=box(2.2,.75,.12,new THREE.MeshStandardMaterial({color:0x075c51}),x,3.5,z-1.9);
+ const cv=document.createElement('canvas');cv.width=256;cv.height=96;const cx=cv.getContext('2d');cx.fillStyle='white';cx.font='bold 56px sans-serif';cx.textAlign='center';cx.fillText(String(i)+'번 출구',128,68);
+ const tx=new THREE.CanvasTexture(cv);const sm=new THREE.Mesh(new THREE.PlaneGeometry(2,.65),new THREE.MeshBasicMaterial({map:tx,transparent:true}));sm.position.set(x,3.5,z-1.82);scene.add(sm);
+ // Side cheeks, sloped stair enclosure, and a sealed landing at platform depth.
+ const shaft=new THREE.Group();shaft.position.set(x,-6.8,z);scene.add(shaft);
+ const stair=new THREE.Mesh(new THREE.BoxGeometry(3.2,.28,13),new THREE.MeshStandardMaterial({color:0x8b9295}));stair.position.set(0,0,0);stair.rotation.x=-.82;shaft.add(stair);
+ for(const side of [-1,1]){const rail=new THREE.Mesh(new THREE.BoxGeometry(.12,1,13),new THREE.MeshStandardMaterial({color:0x9ba9ad,metalness:.75}));rail.position.set(side*1.75,.45,0);rail.rotation.x=-.82;shaft.add(rail)}
+ const belt=new THREE.Mesh(new THREE.BoxGeometry(1.1,.09,11),new THREE.MeshStandardMaterial({color:0x353d40,metalness:.4}));belt.position.set(1.05,-.12,0);belt.rotation.x=-.82;shaft.add(belt);belt.userData.baseY=belt.position.y;belt.userData.phase=i*.7;escalatorBelts.push(belt);
+ box(4,.3,1.2,new THREE.MeshStandardMaterial({color:0x626a6d}),x,-13.5,z+6.4);
+}
+// Seoul Station street-level entrance and stair descent.
+for(const x of [-9,9]){box(4,.35,3,new THREE.MeshStandardMaterial({color:0x52666b}),x,2.7,-650);box(.16,7,.16,new THREE.MeshStandardMaterial({color:0x9ca9ac}),x-1.7,-4,-650)}
+// Korean apartment block and furnished walk-in sample unit.
+const aptX=250,aptZ=250,aptMat=new THREE.MeshStandardMaterial({color:0xb9c3c7,roughness:.82}),windowMat=new THREE.MeshPhysicalMaterial({color:0x456477,metalness:.3,roughness:.18});
+for(let k=0;k<3;k++){
+ const tower=box(24,58,20,aptMat,aptX+k*30,29,aptZ);box(24.2,1,20.2,new THREE.MeshStandardMaterial({color:0x3b5962}),aptX+k*30,58.5,aptZ);
+ for(let floor=0;floor<14;floor++)for(let side=-1;side<=1;side+=2){box(4,2.1,.12,windowMat,aptX+k*30+side*7,floor*4+3,aptZ-10.08)}
+}
+const unit=new THREE.Group();unit.position.set(aptX,0,aptZ+22);scene.add(unit);
+const wallMat=new THREE.MeshStandardMaterial({color:0xe2ded4,roughness:.95}),floorMat=new THREE.MeshStandardMaterial({color:0x9a8067,roughness:.8}),woodMat=new THREE.MeshStandardMaterial({color:0x75533d,roughness:.85}),fabricMat=new THREE.MeshStandardMaterial({color:0x6e8791,roughness:1});
+function ub(w,h,d,mat,x,y,z){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);m.position.set(x,y,z);unit.add(m);return m}
+ub(18,.25,14,floorMat,0,0,0);ub(18,.3,14,wallMat,0,3.5,-7);ub(18,.3,14,wallMat,0,3.5,7);
+ub(.3,3,14,wallMat,-9,1.5,0);ub(.3,3,5.5,wallMat,9,1.5,-4.25);ub(.3,3,5.5,wallMat,9,1.5,4.25);
+const frontLeft=ub(7,3,.3,wallMat,-5.5,1.5,7),frontRight=ub(7,3,.3,wallMat,5.5,1.5,7);
+const doorPivot=new THREE.Group();doorPivot.position.set(-2,0,7);unit.add(doorPivot);const door=new THREE.Mesh(new THREE.BoxGeometry(3,2.8,.16,8,1,1),woodMat);door.position.set(1.5,1.4,0);doorPivot.add(door);door.userData.doorPivot=doorPivot;
+const interiorLabels=[];
+function furniture(w,h,d,mat,x,y,z){return ub(w,h,d,mat,x,y,z)}
+// Living room: sofa, TV and cabinet.
+furniture(3.4,.8,1.1,fabricMat,-4,.55,-3);furniture(2.5,1.3,.16,new THREE.MeshStandardMaterial({color:0x15191d}),-4,1.3,-6.2);furniture(3,.55,.55,woodMat,-4,.3,-5.6);
+// Kitchen: counter, sink, stove, refrigerator and dining table.
+furniture(4,.95,.75,wallMat,5,.5,-4);furniture(.9,1.9,.9,new THREE.MeshStandardMaterial({color:0xbac6ca}),8,1,-5.7);furniture(1.8,.8,1.2,woodMat,5,.4,-1.5);
+furniture(1.1,.95,.65,new THREE.MeshStandardMaterial({color:0x9aa6a9}),5,.55,-4.1);
+// Bathroom and three bedrooms separated by partition walls.
+ub(.18,3,5,wallMat,-1,1.5,4.3);ub(5,3,.18,wallMat,-6.5,1.5,1.7);
+ub(.18,3,5,wallMat,3,1.5,4.3);ub(5,3,.18,wallMat,5.5,1.5,1.8);
+for(const [x,z] of [[-5,3.6],[5,3.6],[-5,-.2]]){furniture(2,.35,3.1,fabricMat,x,.55,z);furniture(.8,1.1,.7,woodMat,x+2, .55,z-1);furniture(1.2,.8,.5,woodMat,x-2,.4,z+1)}
+// Bathroom fixtures: toilet, basin and shower cubicle.
+furniture(.8,.55,.9,new THREE.MeshStandardMaterial({color:0xf3f3ef}),-7,.3,4.8);furniture(.8,.85,.55,new THREE.MeshStandardMaterial({color:0xf3f3ef}),-7,.5,2.7);furniture(1.4,2,1.4,glass,-3,1,5.2);
+// Interior wall collision volumes; doorway is left open while door rotates.
+apartmentColliders.push({x1:aptX-9,x2:aptX+9,z1:aptZ+15,z2:aptZ+29,yMin:0,yMax:3.1});
+let apartmentDoorOpen=false;
+function tryApartmentInteract(){
+ const p=viewMode===1?playerAvatar.position:camera.position;
+ const dx=p.x-(aptX-2),dz=p.z-(aptZ+29);
+ if(Math.hypot(dx,dz)<5){apartmentDoorOpen=!apartmentDoorOpen;doorPivot.rotation.y=apartmentDoorOpen?-1.35:0;toast(apartmentDoorOpen?'아파트 현관문이 열렸어요.':'아파트 현관문을 닫았어요.');return true}
+ return false;
+}
+const originalInteract=interact;
+interact=function(){if(tryApartmentInteract())return;originalInteract()};
+$('hint').textContent='차량 차고: 오른쪽 상단 · 1~6 소환 · 홍대입구역 출구 1~9 · 아파트 E 상호작용';
+/* ===== END EXPANSION PACK ===== */
+
+function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.04);update(dt);composer.render()}
 renderer.domElement.addEventListener('click',()=>{if(viewMode===0&&!controls.isLocked)controls.lock()});
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);composer.setSize(innerWidth,innerHeight)});
 animate();
