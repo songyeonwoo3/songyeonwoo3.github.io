@@ -150,6 +150,7 @@ function openWorldTower(x,z,i){const w=24+(i%4)*5,h=48+(i%6)*23,d=24+(i%3)*6;con
 let towerIndex=0;for(let x=-1050;x<=1050;x+=210)for(let z=-1050;z<=1050;z+=210){if((Math.abs(x)<150&&Math.abs(z)<250)||(Math.abs(x)<190&&z< -820)||(x>650&&z>650))continue;openWorldTower(x+(towerIndex%3-1)*24,z+((towerIndex%4)-1.5)*18,towerIndex++);}
 // Broad boulevards connect the landmark districts and the outer city blocks.
 
+const vehicles=[];
 // ===== HONGDAE HIGH-DENSITY KOREAN STREETS =====
 // Compact 1.6m alleys, shared PBR materials and LOD reduce draw/geometry cost.
 const hongdaeDistrict=new THREE.Group();hongdaeDistrict.name='HongdaeDenseDistrict';scene.add(hongdaeDistrict);
@@ -226,7 +227,7 @@ function addTarget(kind,x,z){const g=new THREE.Group();g.position.set(x,0,z);g.u
 [[-17,-78],[17,-25],[-17,36],[17,83],[-17,65],[17,-91]].forEach(p=>addTarget('tree',...p));
 
 // Procedural pedestrian people: no Michelle, Soldier, robot, dance or external character assets.
-const npcs=[],vehicles=[],trainCars=[],underpassLights=[];
+const npcs=[],trainCars=[],underpassLights=[];
 // One existing traffic-car object is reassigned as the player's reusable electric car.
 let playerCar=null,carSummoned=false,driving=false,carSpeed=0,carViewMode=1;
 const personPalette=[0x315a78,0x7d4537,0x526b4b,0x4a4b59,0xb28a42,0x8b526e,0x3c7777];
