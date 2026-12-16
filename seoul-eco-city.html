@@ -279,6 +279,36 @@ for(let i=0;i<4;i++){const car=new THREE.Group();const shell=new THREE.Mesh(new 
  car.position.z=-i*13.4;trainRoot.add(car);trainCars.push(car);
 }
 trainRoot.position.set(0,stationY-.1,-100);
+// Metro cabin: seats, handrails, straps, opening doors and 24 distinct passenger NPCs.
+const metroSeatMat=new THREE.MeshStandardMaterial({color:0x285d66}),metroSkin=new THREE.MeshStandardMaterial({color:0xd5aa89}),metroLeg=new THREE.MeshStandardMaterial({color:0x303943});
+trainCars.forEach((car,i)=>{
+ car.userData.metroShell=car.children[0];
+ for(const side of [-1,1]){
+  for(let row=0;row<5;row++){const z=-5+row*2.5;lmBox(car,1.05,.5,1.45,metroSeatMat,side*1.18,.55,z);lmBox(car,1.05,.9,.18,metroSeatMat,side*1.18,1.15,z-side*.62)}
+  for(let p=0;p<3;p++){const pole=new THREE.Mesh(new THREE.CylinderGeometry(.045,.045,2.1,10),goldMat);pole.position.set(side*1.55,1.35,-4+p*4);car.add(pole)}
+  for(let p=0;p<5;p++){const strap=new THREE.Mesh(new THREE.TorusGeometry(.14,.035,7,12),goldMat);strap.position.set(side*1.3,2.42,-5+p*2.5);strap.userData.swing=p+i;car.add(strap)}
+  for(const z of [-1.9,1.9]){const door=new THREE.Mesh(new THREE.BoxGeometry(.07,1.9,1.55),new THREE.MeshStandardMaterial({color:0x9ba9ad,metalness:.45,roughness:.32}));door.position.set(side*1.91,1.15,z);door.userData.metroDoor=true;door.userData.closedX=side*1.91;door.userData.openX=side*2.75;car.add(door)}
+ }
+ car.userData.metroPeople=[];
+ for(let n=0;n<6;n++){const p=new THREE.Group(),shirt=new THREE.MeshStandardMaterial({color:[0x315d8b,0x9a493e,0x4f7554,0x73547e,0xc18a38,0x426e76][(i*6+n)%6]});const seated=n<3,x=seated?(n%2?1.12:-1.12):(n%2?-.45:.45),z=seated?-4.8+Math.floor(n/2)*2.4:-5.2+(n-3)*2.1;
+  const body=new THREE.Mesh(new THREE.CapsuleGeometry(.19,.42,4,8),shirt);body.position.set(x,seated?1.18:1.28,z);p.add(body);const head=new THREE.Mesh(new THREE.SphereGeometry(.14,12,10),metroSkin);head.position.set(x,seated?1.62:1.67,z);p.add(head);
+  for(const dx of [-.11,.11]){const leg=new THREE.Mesh(new THREE.CylinderGeometry(.065,.075,.48,8),metroLeg);leg.position.set(x+dx,seated?.68:.48,z);p.add(leg)}
+  p.userData.standing=!seated;p.userData.phase=n*.8+i;car.add(p);car.userData.metroPeople.push(p);
+ }
+});
+let metroRiding=false,metroDoorOpen=false,metroStopped=false,metroTimer=0,metroRideCar=1;
+function metroCanBoard(){return metroStopped&&metroDoorOpen&&Math.abs(trainRoot.position.z)<1.8}
+function toggleMetroRide(){
+ if(!metroRiding){
+  if(!metroCanBoard()){toast('열차가 역에 정차하고 문이 열렸을 때 F를 누르세요.');return}
+  if(Math.abs(camera.position.x)>9.5||Math.abs(camera.position.z)>78){toast('지하철 승강장으로 이동하세요.');return}
+  metroRiding=true;metroRideCar=1;if(controls.isLocked)controls.unlock();trainCars[metroRideCar].userData.metroShell.visible=false;toast('지하철에 탑승했습니다!');
+ }else{
+  if(!metroCanBoard()){toast('역에 정차하고 문이 열릴 때까지 기다려 주세요.');return}
+  metroRiding=false;trainCars[metroRideCar].userData.metroShell.visible=true;camera.position.set(5.4,-12.1,0);camera.lookAt(0,-13.5,-15);toast('승강장으로 내렸습니다.');
+ }
+}
+
 const trainInterior=new THREE.PointLight(0xffdfb0,2.2,26);trainInterior.position.set(0,stationY+1.4,0);scene.add(trainInterior);
 // Public stair access connects the right sidewalk to the underground metro platform.
 const stairMat=new THREE.MeshStandardMaterial({color:0x8b9293,roughness:.88});
@@ -352,7 +382,14 @@ function update(dt){
   v.root.position.z+=v.dir*v.speed*dt;if(v.root.position.z>130)v.root.position.z=-130;if(v.root.position.z< -130)v.root.position.z=130;
   if(v.underpass){const z=v.root.position.z,depth=(z> -65&&z< -37)?THREE.MathUtils.mapLinear(z,-65,-37,0,-4.6):(z>=-37&&z<=37)?-4.6:(z>37&&z<65)?THREE.MathUtils.mapLinear(z,37,65,-4.6,0):0;v.root.position.y=depth;}
   v.wheels.forEach(w=>w.rotation.x+=dt*v.speed*v.dir*1.4);}
- const trainTravel=(Math.sin(elapsed*.16)*70);trainRoot.position.z=-trainTravel;trainRoot.children.forEach((car,i)=>{car.position.z=-i*13.4});
+ metroTimer+=dt;const metroPhase=metroTimer%34;
+ if(metroPhase<10){metroStopped=false;metroDoorOpen=false;trainRoot.position.z=THREE.MathUtils.damp(trainRoot.position.z,metroPhase<5?-100+metroPhase*16:-20+(metroPhase-5)*4,1.7,dt)}
+ else if(metroPhase<16){metroStopped=true;metroDoorOpen=true;trainRoot.position.z=THREE.MathUtils.damp(trainRoot.position.z,0,7,dt)}
+ else if(metroPhase<26){metroStopped=false;metroDoorOpen=false;trainRoot.position.z=THREE.MathUtils.damp(trainRoot.position.z,(metroPhase-16)*16,1.7,dt)}
+ else{metroStopped=true;metroDoorOpen=true;trainRoot.position.z=THREE.MathUtils.damp(trainRoot.position.z,0,7,dt)}
+ trainCars.forEach((car,i)=>{car.position.z=-i*13.4;car.traverse(o=>{if(o.userData.metroDoor)o.position.x=THREE.MathUtils.damp(o.position.x,metroDoorOpen?o.userData.openX:o.userData.closedX,metroDoorOpen?5:7,dt);if(o.userData.swing!==undefined)o.rotation.z=Math.sin(elapsed*2.1+o.userData.swing)*.035});(car.userData.metroPeople||[]).forEach(p=>{if(p.userData.standing)p.rotation.z=Math.sin(elapsed*1.7+p.userData.phase)*.018})});
+ if(metroRiding){const c=trainCars[metroRideCar];camera.position.set(0,trainRoot.position.y+1.62,trainRoot.position.z+c.position.z);camera.lookAt(0,camera.position.y,camera.position.z-12);}
+
  if(viewMode===1&&!driving&&!metroRiding){
   const f=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0),side=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0);
   const forward=new THREE.Vector3(0,0,-1).applyAxisAngle(new THREE.Vector3(0,1,0),playerAvatar.rotation.y);
