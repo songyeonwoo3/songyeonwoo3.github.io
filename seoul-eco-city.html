@@ -313,7 +313,7 @@ function fallbackTraffic(){
 function setupPlayerCar(){
   if(playerCar||!vehicles.length)return;
   // Reuse the first already-created car mesh/group; remove it from autonomous traffic.
-  const v=vehicles.shift();playerCar=v;carSpeed=0;playerCar.root.visible=false;
+  const roadIndex=vehicles.findIndex(v=>Math.abs(v.lane)<20),v=vehicles.splice(roadIndex>=0?roadIndex:0,1)[0];playerCar=v;carSpeed=0;playerCar.root.visible=false;
   playerCar.root.position.set(0,0,0);
 }
 loader.load(FERRARI_URL,createTraffic,undefined,e=>{console.warn('Ferrari GLB 로드 실패',e);fallbackTraffic()});
