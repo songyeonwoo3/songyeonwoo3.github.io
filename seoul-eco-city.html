@@ -251,7 +251,7 @@ function metroGround(x,z){if(x>=8.5&&x<=24.5&&Math.abs(z)<=2.9)return -(24.5-x)*
 const orbit=new OrbitControls(camera,renderer.domElement);orbit.enabled=false;orbit.target.set(0,0,0);orbit.enableDamping=true;
 const controls=new PointerLockControls(camera,renderer.domElement),keys={};let vy=0,onGround=true,elapsed=0,trashCount=0,treeCount=0,viewMode=0;const playerAvatar=new THREE.Group();scene.add(playerAvatar);
 const playerBody=makePedestrian(999);npcs.pop();scene.remove(playerBody.root);playerAvatar.add(playerBody.root);playerBody.root.position.set(0,0,0);playerAvatar.visible=false;
-function setViewMode(next){viewMode=(next+3)%3;if(controls.isLocked)controls.unlock();orbit.enabled=viewMode===2;playerAvatar.visible=viewMode===1;
+function setViewMode(next){if(driving){toast('운전 중에는 시점 전환을 사용할 수 없습니다. F키로 하차하세요.');return;}viewMode=(next+3)%3;if(controls.isLocked)controls.unlock();orbit.enabled=viewMode===2;playerAvatar.visible=viewMode===1;
   if(viewMode===0){camera.position.set(0,1.68,96);$('viewToggle').textContent='시점: 1인칭';toast('1인칭 걷기 모드 · 화면을 클릭해 마우스 조작')}
   else if(viewMode===1){playerAvatar.position.set(camera.position.x,0,camera.position.z);$('viewToggle').textContent='시점: 3인칭';toast('3인칭 플레이어 모드 · WASD로 이동')}
   else{camera.position.set(58,42,82);orbit.target.set(0,0,0);orbit.update();$('viewToggle').textContent='시점: 자유 시점';toast('자유 시점 · 마우스로 회전 및 확대')}
@@ -294,7 +294,7 @@ function toggleCar(){
   $('hint').textContent='운전 중 · WASD/방향키 주행 · F 하차';
   toast('전기차에 탑승했습니다!');
 }
-addEventListener('keydown',e=>{if(e.repeat)return;keys[e.code]=true;if(e.code==='Space')e.preventDefault();if(e.code==='KeyE')interact();if(e.code==='KeyV')summonCar();if(e.code==='KeyF')toggleCar();if(e.code==='KeyV'&&false)setViewMode(viewMode+1)});addEventListener('keyup',e=>keys[e.code]=false);
+addEventListener('keydown',e=>{if(e.repeat)return;keys[e.code]=true;if(e.code==='Space')e.preventDefault();if(e.code==='KeyE')interact();if(e.code==='KeyV')summonCar();if(e.code==='KeyF')toggleCar()});addEventListener('keyup',e=>keys[e.code]=false);
 function getWalkPosition(){return viewMode===1?playerAvatar.position:camera.position;}
 function interact(){if(driving)return;if(viewMode===0&&!controls.isLocked)return;const walkPos=getWalkPosition();let best=3.8,target=null;for(const t of targets)if(!t.userData.done){const d=walkPos.distanceTo(t.position);if(d<best){best=d;target=t}}if(!target){toast('목표물 가까이 다가가세요.');return}target.userData.done=true;const kind=target.userData.kind;scene.remove(target);if(kind==='trash')trashCount++;else{treeCount++;makeTree(target.position.x,target.position.z)}const pct=Math.round((trashCount+treeCount)/16*100);$('trashHud').textContent='🗑️ '+trashCount+'/10';$('treeHud').textContent='🌳 '+treeCount+'/6';$('score').textContent='🌱 '+pct+'%';$('bar').style.width=pct+'%';$('tasks').textContent='쓰레기 수거 '+trashCount+'/10 · 나무 심기 '+treeCount+'/6';toast(kind==='trash'?'쓰레기를 수거했어요!':'나무를 심었어요!')}
 const audio={ctx:null,on:false};function beep(f,d){if(!audio.on)return;if(!audio.ctx)audio.ctx=new AudioContext();const o=audio.ctx.createOscillator(),g=audio.ctx.createGain();o.frequency.value=f;g.gain.setValueAtTime(.05,audio.ctx.currentTime);g.gain.exponentialRampToValueAtTime(.001,audio.ctx.currentTime+d);o.connect(g);g.connect(audio.ctx.destination);o.start();o.stop(audio.ctx.currentTime+d)}
