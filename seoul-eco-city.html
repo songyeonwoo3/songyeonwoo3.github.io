@@ -22,16 +22,13 @@
 <div id="hud">
 <button id="sound">🔇 소리 켜기</button><button id="viewToggle" style="position:absolute;top:12px;left:130px;pointer-events:auto;border:1px solid #ffffff55;border-radius:12px;background:#101b27dd;color:#fff;padding:10px 14px;font-weight:bold">시점: 1인칭</button>
 <div id="stats"><div class="pill" id="clock">08:00</div><div class="pill" id="traffic">차량 로딩 중</div><div class="pill" id="trashHud">🗑️ 0/10</div><div class="pill" id="treeHud">🌳 0/6</div><div class="pill" id="score">🌱 0%</div></div>
-<div id="mission"><b style="color:#a5ffbd">SEOUL ECO CITY · SDGs 11·13·15</b><br>광화문·남산골 한옥마을과 지하차도·지하철을 둘러보고 도시를 깨끗하게 만들어 보세요.<div id="barbg"><div id="bar"></div></div><div id="tasks">쓰레기 수거 0/10 · 나무 심기 0/6</div><div id="assetStatus">고화질 3D 에셋 확인 중…</div></div>
-<div id="cross"></div><div id="hint">화면 클릭 후 마우스 시점 조작 · WASD 이동 · SPACE 점프 · E 상호작용 · Y 시점 변경</div><div id="toast"></div>
+<div id="mission"><b style="color:#a5ffbd">SEOUL ECO CITY · SDGs 11·13·15</b><br>광화문·남산골 한옥마을과 지하차도·지하철을 둘러보고 도시를 깨끗하게 만들어 보세요.<div id="barbg"><div id="bar"></div></div><div id="tasks">쓰레기 수거 0/10 · 나무 심기 0/6</div></div>
+<div id="cross"></div><div id="hint">WASD/방향키 이동 · SPACE 점프 · E 상호작용 · V 차량 소환</div><div id="toast"></div>
 </div>
 <script type="module">
 import * as THREE from 'three';
 import {PointerLockControls} from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/controls/PointerLockControls.js';
 import {OrbitControls} from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/controls/OrbitControls.js';
-import {GLTFLoader} from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/GLTFLoader.js';
-import {DRACOLoader} from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/DRACOLoader.js';
-import {RGBELoader} from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/RGBELoader.js';
 import {RoomEnvironment} from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/environments/RoomEnvironment.js';
 import {EffectComposer} from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/postprocessing/EffectComposer.js';
 import {RenderPass} from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/postprocessing/RenderPass.js';
@@ -48,20 +45,7 @@ renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFi
 renderer.physicallyCorrectLights=true;document.body.appendChild(renderer.domElement);
 const composer=new EffectComposer(renderer);composer.addPass(new RenderPass(scene,camera));composer.addPass(new UnrealBloomPass(new THREE.Vector2(innerWidth,innerHeight),.22,.48,.86));composer.addPass(new OutputPass());
 const pmrem=new THREE.PMREMGenerator(renderer);const room=new RoomEnvironment();scene.environment=pmrem.fromScene(room,.04).texture;room.dispose();
-const loader=new GLTFLoader();
-const HDR_URL='https://threejs.org/examples/textures/equirectangular/pedestrian_overpass_1k.hdr';
-let hdrEnvironmentTarget=null;
-new RGBELoader().load(HDR_URL,hdr=>{
-  hdr.mapping=THREE.EquirectangularReflectionMapping;
-  hdrEnvironmentTarget=pmrem.fromEquirectangular(hdr);
-  scene.environment=hdrEnvironmentTarget.texture;
-  scene.background=hdr;
-  $('assetStatus').textContent='야외 HDR 환경맵 적용 중…';
-},undefined,e=>{
-  console.warn('HDRI CDN 로드 실패: RoomEnvironment 대체 사용',e);
-  scene.background=new THREE.Color(0x9bb8c7);
-  $('assetStatus').textContent='HDRI 연결 실패 · 기본 환경 조명 사용';
-});
+// RoomEnvironment를 동기 생성해 외부 HDR 파일 대기를 제거합니다.
 const hemi=new THREE.HemisphereLight(0xcce7ff,0x373c36,.8);scene.add(hemi);
 const sun=new THREE.DirectionalLight(0xffe4c2,3.1);sun.position.set(-35,75,30);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=-125;sun.shadow.camera.right=125;sun.shadow.camera.top=145;sun.shadow.camera.bottom=-145;sun.shadow.camera.near=1;sun.shadow.camera.far=260;sun.shadow.bias=-.00012;sun.shadow.normalBias=.018;scene.add(sun);
 scene.add(new THREE.AmbientLight(0x8ca6c5,.18));
@@ -276,8 +260,6 @@ function makePedestrian(index){
 for(let i=0;i<20;i++)makePedestrian(i);
 
 const FERRARI_URL='https://threejs.org/examples/models/gltf/ferrari.glb';
-const DRACO_PATH='https://www.gstatic.com/draco/versioned/decoders/1.5.6/';
-const dracoLoader=new DRACOLoader();dracoLoader.setDecoderPath(DRACO_PATH);dracoLoader.preload();loader.setDRACOLoader(dracoLoader);
 function paintCar(model,color){
   model.traverse(o=>{if(!o.isMesh)return;const name=(o.name+' '+(o.material?.name||'')).toLowerCase();
     if(/body|paint|car.?body|shell/.test(name)){const apply=m=>{const n=m.clone();if(n.color)n.color.setHex(color);if('clearcoat'in n)n.clearcoat=1;return n};o.material=Array.isArray(o.material)?o.material.map(apply):apply(o.material)}
@@ -316,7 +298,8 @@ function setupPlayerCar(){
   const roadIndex=vehicles.findIndex(v=>Math.abs(v.lane)<20),v=vehicles.splice(roadIndex>=0?roadIndex:0,1)[0];playerCar=v;carSpeed=0;playerCar.root.visible=false;
   playerCar.root.position.set(0,0,0);
 }
-loader.load(FERRARI_URL,createTraffic,undefined,e=>{console.warn('Ferrari GLB 로드 실패',e);fallbackTraffic()});
+// 외부 차량 모델 다운로드를 기다리지 않고 코드 생성 차량을 즉시 배치합니다.
+fallbackTraffic();
 
 // Car underpass: east-west X axis at Y=-6m; metro remains north-south at Y=-14m.
 const tunnelRoadMat=new THREE.MeshStandardMaterial({color:0x292e32,roughness:.92});
@@ -403,8 +386,8 @@ const cockpit=new THREE.Group();camera.add(cockpit);
 const cockpitMat=new THREE.MeshStandardMaterial({color:0x17272c,roughness:.42,metalness:.25});
 const cockpitDash=new THREE.Mesh(new THREE.BoxGeometry(1.35,.22,.48),cockpitMat);cockpitDash.position.set(0,-.48,-.78);cockpit.add(cockpitDash);
 const cockpitWheel=new THREE.Mesh(new THREE.TorusGeometry(.22,.035,10,28),darkMat);cockpitWheel.position.set(-.34,-.31,-.55);cockpitWheel.rotation.x=.25;cockpit.add(cockpitWheel);
-const cockpitScreen=new THREE.Mesh(new THREE.PlaneGeometry(.3,.16),new THREE.MeshBasicMaterial({color:0x36b9b5}));cockpitScreen.position.set(.3,-.34,-.54);cockpit.add(cockpitScreen);cockpit.visible=false;let vy=0,onGround=true,elapsed=0,trashCount=0,treeCount=0,viewMode=0;const playerAvatar=new THREE.Group();scene.add(playerAvatar);
-const playerBody=makePedestrian(999);npcs.pop();scene.remove(playerBody.root);playerAvatar.add(playerBody.root);playerBody.root.position.set(0,0,0);playerAvatar.visible=false;
+const cockpitScreen=new THREE.Mesh(new THREE.PlaneGeometry(.3,.16),new THREE.MeshBasicMaterial({color:0x36b9b5}));cockpitScreen.position.set(.3,-.34,-.54);cockpit.add(cockpitScreen);cockpit.visible=false;let vy=0,onGround=true,elapsed=0,trashCount=0,treeCount=0,viewMode=1;const playerAvatar=new THREE.Group();scene.add(playerAvatar);
+const playerBody=makePedestrian(999);npcs.pop();scene.remove(playerBody.root);playerAvatar.add(playerBody.root);playerBody.root.position.set(0,0,0);playerAvatar.position.set(0,0,96);playerAvatar.visible=true;
 function setViewMode(){if(metroRiding)return;if(driving){carViewMode=1-carViewMode;$('viewToggle').textContent=carViewMode===0?'차량: 운전석':'차량: 후방';toast(carViewMode===0?'운전석 1인칭 시점':'차량 후방 추적 시점');return;}viewMode=1-viewMode;if(controls.isLocked)controls.unlock();orbit.enabled=false;playerAvatar.visible=viewMode===1;if(viewMode===0){camera.position.set(playerAvatar.position.x,metroGround(playerAvatar.position.x,playerAvatar.position.z)+1.68,playerAvatar.position.z);camera.rotation.set(0,playerAvatar.rotation.y,0);$('viewToggle').textContent='시점: 1인칭';toast('1인칭 도보 시점');}else{playerAvatar.position.set(camera.position.x,metroGround(camera.position.x,camera.position.z),camera.position.z);$('viewToggle').textContent='시점: 3인칭';toast('3인칭 백뷰 시점');}}
 $('viewToggle').onclick=()=>setViewMode();
 function summonCar(){
@@ -527,7 +510,7 @@ expansionStyle.textContent=`
 `;
 document.head.appendChild(expansionStyle);
 const garageToggle=document.createElement('button');garageToggle.id='garageToggle';garageToggle.textContent='🚘 차량 소환';document.body.appendChild(garageToggle);
-const garage=document.createElement('div');garage.id='garage';garage.innerHTML='<h3>한국형 차량 차고</h3><div id="garageButtons"></div><small>단축키 1~6 · 가까이서 F 탑승<br>Y: 시점 전환 · E: 상호작용</small>';document.body.appendChild(garage);garage.style.display='block';
+const garage=document.createElement('div');garage.id='garage';garage.innerHTML='<h3>한국형 차량 차고</h3><div id="garageButtons"></div><small>단축키 1~6 · 가까이서 F 탑승<br>Y: 시점 전환 · E: 상호작용</small>';document.body.appendChild(garage);garage.style.display='none';
 garageToggle.onclick=()=>garage.style.display=garage.style.display==='none'?'block':'none';
 const vehicleCatalog=[
  {name:'중형 세단',color:0xd9dde1,w:1.9,l:4.6,type:'sedan'},
@@ -700,7 +683,7 @@ function tryApartmentInteract(){
 }
 const originalInteract=interact;
 interact=function(){if(tryApartmentInteract())return;originalInteract()};
-$('hint').textContent='차량 차고: 오른쪽 상단 · 1~6 소환 · 홍대입구역 출구 1~9 · 아파트 E 상호작용';
+$('hint').textContent='바로 플레이 가능 · WASD/방향키 이동 · SPACE 점프 · E 상호작용 · V 차량 소환 · Y 시점 변경';
 /* ===== END EXPANSION PACK ===== */
 
 function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.04);update(dt);composer.render()}
