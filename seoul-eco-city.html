@@ -440,6 +440,7 @@ function update(dt){
   else if(viewMode===0&&!controls.isLocked)$('hint').textContent='화면 클릭 후 마우스 시점 조작 · WASD 이동 · SPACE 점프 · V 자동차 소환';
   else if(viewMode===1)$('hint').textContent='WASD/방향키 이동 · SPACE 점프 · E 상호작용 · V 자동차 소환';
  }
+ updateExpansion(dt);
 }
 /* ===== SEOUL ECO CITY EXPANSION PACK ===== */
 const expansionStyle=document.createElement('style');
