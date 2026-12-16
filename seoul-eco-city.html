@@ -112,7 +112,7 @@ for(let z=-108;z<=108;z+=15)for(const side of [-1,1]){const x=side*29;const trun
 const lamps=[];for(let z=-108;z<=108;z+=24)for(const side of [-1,1]){const x=side*22.8;box(.16,6,.16,darkMat,x,3,z);box(1.1,.12,.16,darkMat,x+(side<0?.45:-.45),5.8,z);const light=new THREE.PointLight(0xffd7a0,0,17);light.position.set(x+(side<0?.8:-.8),5.6,z);scene.add(light);lamps.push(light)}
 
 // SEOUL LANDMARKS: procedural Gwanghwamun plaza and Namsangol Hanok Village.
-const stoneMat=new THREE.MeshStandardMaterial({color:0xaaa99f,roughness:.94}),woodMat=new THREE.MeshStandardMaterial({color:0x593a25,roughness:.84}),whiteWall=new THREE.MeshStandardMaterial({color:0xe5dfcc,roughness:.94}),roofMat=new THREE.MeshStandardMaterial({color:0x26343a,roughness:.82}),dancheongMat=new THREE.MeshStandardMaterial({color:0x176b60});
+const goldMat=new THREE.MeshStandardMaterial({color:0xc6a15c,metalness:.48,roughness:.4});\nconst stoneMat=new THREE.MeshStandardMaterial({color:0xaaa99f,roughness:.94}),woodMat=new THREE.MeshStandardMaterial({color:0x593a25,roughness:.84}),whiteWall=new THREE.MeshStandardMaterial({color:0xe5dfcc,roughness:.94}),roofMat=new THREE.MeshStandardMaterial({color:0x26343a,roughness:.82}),dancheongMat=new THREE.MeshStandardMaterial({color:0x176b60});
 function lmBox(p,w,h,d,m,x,y,z){const o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);o.castShadow=true;o.receiveShadow=true;p.add(o);return o}
 function lmRoof(p,x,y,z,w,d){const g=new THREE.Group();g.position.set(x,y,z);p.add(g);lmBox(g,w,.25,d,roofMat,0,.15,0);lmBox(g,w+.9,.15,.22,dancheongMat,0,.04,d/2);lmBox(g,w+.9,.15,.22,dancheongMat,0,.04,-d/2);const ridge=new THREE.Mesh(new THREE.CylinderGeometry(.13,.13,w,8),stoneMat);ridge.rotation.z=Math.PI/2;ridge.position.y=.4;g.add(ridge);return g}
 function addGwanghwamun(){
@@ -264,10 +264,10 @@ for(const x of [-8,8])box(.45,7,220,tunnelConcrete,x,stationY+2.4,0);
 box(16,.28,220,glassRoof,0,-8.9,0);
 for(const x of [-7.5,7.5])box(.18,8,220,new THREE.MeshStandardMaterial({color:0x94b7c0,transparent:true,opacity:.25}),x,-9.1,0);
 const platformMat=new THREE.MeshStandardMaterial({color:0x777f82,roughness:.8});
-for(const x of [-5.4,5.4])box(3.2,.4,150,platformMat,x,-12.0,0);
+for(const x of [-5.4,5.4])box(3.2,.4,150,platformMat,x,-12.0,45);
 for(let z=-70;z<=70;z+=18){const light=new THREE.PointLight(0xffe2b5,1.4,15);light.position.set(0,-10.1,z);scene.add(light)}
 const trainMat=new THREE.MeshStandardMaterial({color:0xd9e1e4,metalness:.55,roughness:.28});
-const trainWindow=new THREE.MeshPhysicalMaterial({color:0x17313d,metalness:.25,roughness:.15,clearcoat:.9});
+const trainWindow=new THREE.MeshPhysicalMaterial({color:0x17313d,metalness:.25,roughness:.15,clearcoat:.9,transparent:true,opacity:.22,side:THREE.DoubleSide});
 const trainLights=new THREE.MeshBasicMaterial({color:0xffe8bd});
 const trainRoot=new THREE.Group();scene.add(trainRoot);
 for(let i=0;i<4;i++){const car=new THREE.Group();const shell=new THREE.Mesh(new THREE.BoxGeometry(3.8,2.65,13.2),trainMat);shell.position.y=1.4;car.add(shell);
@@ -282,7 +282,7 @@ trainRoot.position.set(0,stationY-.1,-100);
 // Metro cabin: seats, handrails, straps, opening doors and 24 distinct passenger NPCs.
 const metroSeatMat=new THREE.MeshStandardMaterial({color:0x285d66}),metroSkin=new THREE.MeshStandardMaterial({color:0xd5aa89}),metroLeg=new THREE.MeshStandardMaterial({color:0x303943});
 trainCars.forEach((car,i)=>{
- car.userData.metroShell=car.children[0];
+ car.userData.metroShell=car.children[0];lmBox(car,3.6,.12,12.8,trainMat,0,.08,0);
  for(const side of [-1,1]){
   for(let row=0;row<5;row++){const z=-5+row*2.5;lmBox(car,1.05,.5,1.45,metroSeatMat,side*1.18,.55,z);lmBox(car,1.05,.9,.18,metroSeatMat,side*1.18,1.15,z-side*.62)}
   for(let p=0;p<3;p++){const pole=new THREE.Mesh(new THREE.CylinderGeometry(.045,.045,2.1,10),goldMat);pole.position.set(side*1.55,1.35,-4+p*4);car.add(pole)}
@@ -297,15 +297,15 @@ trainCars.forEach((car,i)=>{
  }
 });
 let metroRiding=false,metroDoorOpen=false,metroStopped=false,metroTimer=0,metroRideCar=1;
-function metroCanBoard(){return metroStopped&&metroDoorOpen&&Math.abs(trainRoot.position.z)<1.8}
+function metroCanBoard(){return metroStopped&&metroDoorOpen&&Math.abs(trainRoot.position.z-45)<1.8}
 function toggleMetroRide(){
  if(!metroRiding){
   if(!metroCanBoard()){toast('열차가 역에 정차하고 문이 열렸을 때 F를 누르세요.');return}
-  if(Math.abs(camera.position.x)>9.5||Math.abs(camera.position.z)>78){toast('지하철 승강장으로 이동하세요.');return}
+  if(Math.abs(camera.position.x)>9.5||Math.abs(camera.position.z-45)>78){toast('지하철 승강장으로 이동하세요.');return}
   metroRiding=true;metroRideCar=1;if(controls.isLocked)controls.unlock();trainCars[metroRideCar].userData.metroShell.visible=false;toast('지하철에 탑승했습니다!');
  }else{
   if(!metroCanBoard()){toast('역에 정차하고 문이 열릴 때까지 기다려 주세요.');return}
-  metroRiding=false;trainCars[metroRideCar].userData.metroShell.visible=true;camera.position.set(5.4,-12.1,0);camera.lookAt(0,-13.5,-15);toast('승강장으로 내렸습니다.');
+  metroRiding=false;trainCars[metroRideCar].userData.metroShell.visible=true;camera.position.set(5.4,-12.1,45);camera.lookAt(0,-13.5,30);toast('승강장으로 내렸습니다.');
  }
 }
 
@@ -314,12 +314,12 @@ const trainInterior=new THREE.PointLight(0xffdfb0,2.2,26);trainInterior.position
 const stairMat=new THREE.MeshStandardMaterial({color:0x8b9293,roughness:.88});
 const stairWallMat=new THREE.MeshStandardMaterial({color:0x59656a,roughness:.9});
 const stairRamp=new THREE.Mesh(new THREE.BoxGeometry(16,.34,5.8),stairMat);
-stairRamp.position.set(16.5,-6,0);stairRamp.rotation.z=-Math.atan2(12,16);scene.add(stairRamp);
-for(const z of [-3.1,3.1])box(16.4,6.5,.35,stairWallMat,16.5,-3.2,z);
-for(let i=0;i<16;i++){const x=24.1-i;const y=-(i+.5)*.75;box(1.05,.12,5.1,stairMat,x,y,0)}
+stairRamp.position.set(16.5,-6,45);stairRamp.rotation.z=-Math.atan2(12,16);scene.add(stairRamp);
+for(const z of [41.9,48.1])box(16.4,6.5,.35,stairWallMat,16.5,-3.2,z);
+for(let i=0;i<16;i++){const x=24.1-i;const y=-(i+.5)*.75;box(1.05,.12,5.1,stairMat,x,y,45)}
 const stationSignMat=new THREE.MeshStandardMaterial({color:0x123c50,emissive:0x0b2836,emissiveIntensity:.5});
-box(4,.8,.18,stationSignMat,20,2.5,-3.45);
-function metroGround(x,z){if(Math.abs(z)<=6.8&&Math.abs(x)<=115){if(Math.abs(x)>95)return -6*(1-(Math.abs(x)-95)/20);return -6;}if(x>=8.5&&x<=24.5&&Math.abs(z)<=2.9)return -(24.5-x)*.75;if(Math.abs(x)<=9.1&&Math.abs(z)<=75)return -14.4;return 0}
+box(4,.8,.18,stationSignMat,20,2.5,41.55);
+function metroGround(x,z){if(Math.abs(z)<=6.8&&Math.abs(x)<=115){if(Math.abs(x)>95)return -6*(1-(Math.abs(x)-95)/20);return -6;}if(x>=8.5&&x<=24.5&&Math.abs(z-45)<=2.9)return -(24.5-x)*.75;if(Math.abs(x)<=9.1&&Math.abs(z)<=75)return -14.4;return 0}
 const orbit=new OrbitControls(camera,renderer.domElement);orbit.enabled=false;orbit.target.set(0,0,0);orbit.enableDamping=true;
 const controls=new PointerLockControls(camera,renderer.domElement),keys={};let vy=0,onGround=true,elapsed=0,trashCount=0,treeCount=0,viewMode=0;const playerAvatar=new THREE.Group();scene.add(playerAvatar);
 const playerBody=makePedestrian(999);npcs.pop();scene.remove(playerBody.root);playerAvatar.add(playerBody.root);playerBody.root.position.set(0,0,0);playerAvatar.visible=false;
@@ -384,7 +384,7 @@ function update(dt){
   v.wheels.forEach(w=>w.rotation.x+=dt*v.speed*v.dir*1.4);}
  metroTimer+=dt;const metroPhase=metroTimer%34;
  if(metroPhase<10){metroStopped=false;metroDoorOpen=false;trainRoot.position.z=THREE.MathUtils.damp(trainRoot.position.z,metroPhase<5?-100+metroPhase*16:-20+(metroPhase-5)*4,1.7,dt)}
- else if(metroPhase<16){metroStopped=true;metroDoorOpen=true;trainRoot.position.z=THREE.MathUtils.damp(trainRoot.position.z,0,7,dt)}
+ else if(metroPhase<16){metroStopped=true;metroDoorOpen=true;trainRoot.position.z=THREE.MathUtils.damp(trainRoot.position.z,45,7,dt)}
  else if(metroPhase<26){metroStopped=false;metroDoorOpen=false;trainRoot.position.z=THREE.MathUtils.damp(trainRoot.position.z,(metroPhase-16)*16,1.7,dt)}
  else{metroStopped=true;metroDoorOpen=true;trainRoot.position.z=THREE.MathUtils.damp(trainRoot.position.z,0,7,dt)}
  trainCars.forEach((car,i)=>{car.position.z=-i*13.4;car.traverse(o=>{if(o.userData.metroDoor)o.position.x=THREE.MathUtils.damp(o.position.x,metroDoorOpen?o.userData.openX:o.userData.closedX,metroDoorOpen?5:7,dt);if(o.userData.swing!==undefined)o.rotation.z=Math.sin(elapsed*2.1+o.userData.swing)*.035});(car.userData.metroPeople||[]).forEach(p=>{if(p.userData.standing)p.rotation.z=Math.sin(elapsed*1.7+p.userData.phase)*.018})});
