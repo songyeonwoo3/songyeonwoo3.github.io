@@ -38,7 +38,7 @@ import {OutputPass} from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/js
 const $=id=>document.getElementById(id);
 function toast(msg){const el=$('toast');el.textContent=msg;el.style.opacity=1;clearTimeout(toast.t);toast.t=setTimeout(()=>el.style.opacity=0,2300)}
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x9bb8c7);scene.fog=new THREE.FogExp2(0x9bb8c7,.00062);
-const camera=new THREE.PerspectiveCamera(72,innerWidth/innerHeight,.1,5200);camera.position.set(30,3.2,-613);
+const camera=new THREE.PerspectiveCamera(68,innerWidth/innerHeight,.1,5200);camera.position.set(0,6,42);camera.lookAt(0,2,10);
 const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
 renderer.setSize(innerWidth,innerHeight);renderer.setClearColor(0x9bb8c7,1);renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;
@@ -46,9 +46,9 @@ renderer.physicallyCorrectLights=true;renderer.domElement.id='seoulEcoCityCanvas
 const composer=new EffectComposer(renderer);composer.addPass(new RenderPass(scene,camera));composer.addPass(new UnrealBloomPass(new THREE.Vector2(innerWidth,innerHeight),.22,.48,.86));composer.addPass(new OutputPass());
 const pmrem=new THREE.PMREMGenerator(renderer);const room=new RoomEnvironment();scene.environment=pmrem.fromScene(room,.04).texture;room.dispose();
 // RoomEnvironment를 동기 생성해 외부 HDR 파일 대기를 제거합니다.
-const hemi=new THREE.HemisphereLight(0xcce7ff,0x373c36,.8);scene.add(hemi);
-const sun=new THREE.DirectionalLight(0xffe4c2,3.1);sun.position.set(-35,75,30);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=-125;sun.shadow.camera.right=125;sun.shadow.camera.top=145;sun.shadow.camera.bottom=-145;sun.shadow.camera.near=1;sun.shadow.camera.far=260;sun.shadow.bias=-.00012;sun.shadow.normalBias=.018;scene.add(sun);
-scene.add(new THREE.AmbientLight(0x8ca6c5,.18));
+const hemi=new THREE.HemisphereLight(0xdaf0ff,0x56604d,1.25);scene.add(hemi);
+const sun=new THREE.DirectionalLight(0xfff1d6,3.6);sun.position.set(-35,75,30);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=-125;sun.shadow.camera.right=125;sun.shadow.camera.top=145;sun.shadow.camera.bottom=-145;sun.shadow.camera.near=1;sun.shadow.camera.far=260;sun.shadow.bias=-.00012;sun.shadow.normalBias=.018;scene.add(sun);
+scene.add(new THREE.AmbientLight(0xc6d9e8,.55));
 
 function textureCanvas(draw,w=512,h=512,repeatX=1,repeatY=1){const c=document.createElement('canvas');c.width=w;c.height=h;const g=c.getContext('2d');draw(g,w,h);const t=new THREE.CanvasTexture(c);t.colorSpace=THREE.SRGBColorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(repeatX,repeatY);t.anisotropy=8;return t}
 function noiseMap(base,contrast=30){return textureCanvas((g,w,h)=>{g.fillStyle=base;g.fillRect(0,0,w,h);for(let i=0;i<24000;i++){const v=Math.random()*contrast,alpha=.03+Math.random()*.12;g.fillStyle='rgba('+[v,v,v,alpha].join(',')+')';g.fillRect(Math.random()*w,Math.random()*h,1+Math.random()*3,1+Math.random()*3)}},512,512,2,2)}
@@ -390,7 +390,7 @@ const cockpitMat=new THREE.MeshStandardMaterial({color:0x17272c,roughness:.42,me
 const cockpitDash=new THREE.Mesh(new THREE.BoxGeometry(1.35,.22,.48),cockpitMat);cockpitDash.position.set(0,-.48,-.78);cockpit.add(cockpitDash);
 const cockpitWheel=new THREE.Mesh(new THREE.TorusGeometry(.22,.035,10,28),darkMat);cockpitWheel.position.set(-.34,-.31,-.55);cockpitWheel.rotation.x=.25;cockpit.add(cockpitWheel);
 const cockpitScreen=new THREE.Mesh(new THREE.PlaneGeometry(.3,.16),new THREE.MeshBasicMaterial({color:0x36b9b5}));cockpitScreen.position.set(.3,-.34,-.54);cockpit.add(cockpitScreen);cockpit.visible=false;let vy=0,onGround=true,elapsed=0,trashCount=0,treeCount=0,viewMode=1;const playerAvatar=new THREE.Group();scene.add(playerAvatar);
-const playerBody=makePedestrian(999);npcs.pop();scene.remove(playerBody.root);playerAvatar.add(playerBody.root);playerBody.root.position.set(0,0,0);playerAvatar.position.set(30,0,-620);playerAvatar.visible=true;
+const playerBody=makePedestrian(999);npcs.pop();scene.remove(playerBody.root);playerAvatar.add(playerBody.root);playerBody.root.position.set(0,0,0);playerAvatar.position.set(0,0,30);playerAvatar.rotation.y=0;playerAvatar.visible=true;
 function setViewMode(){if(metroRiding)return;if(driving){carViewMode=1-carViewMode;$('viewToggle').textContent=carViewMode===0?'차량: 운전석':'차량: 후방';toast(carViewMode===0?'운전석 1인칭 시점':'차량 후방 추적 시점');return;}viewMode=1-viewMode;if(controls.isLocked)controls.unlock();orbit.enabled=false;playerAvatar.visible=viewMode===1;if(viewMode===0){camera.position.set(playerAvatar.position.x,metroGround(playerAvatar.position.x,playerAvatar.position.z)+1.68,playerAvatar.position.z);camera.rotation.set(0,playerAvatar.rotation.y,0);$('viewToggle').textContent='시점: 1인칭';toast('1인칭 도보 시점');}else{playerAvatar.position.set(camera.position.x,metroGround(camera.position.x,camera.position.z),camera.position.z);$('viewToggle').textContent='시점: 3인칭';toast('3인칭 백뷰 시점');}}
 $('viewToggle').onclick=()=>setViewMode();
 function summonCar(){
@@ -437,9 +437,9 @@ const audio={ctx:null,on:false};function beep(f,d){if(!audio.on)return;if(!audio
 $('sound').onclick=()=>{audio.on=!audio.on;$('sound').textContent=audio.on?'🔊 소리 끄기':'🔇 소리 켜기';if(audio.on){if(!audio.ctx)audio.ctx=new AudioContext();audio.ctx.resume();beep(660,.12)}};
 const clock=new THREE.Clock();
 function update(dt){
- elapsed+=dt;const cycle=(elapsed/520)%1,h=(6+cycle*24)%24,hh=Math.floor(h),mm=Math.floor((h-hh)*60);
+ elapsed+=dt;const cycle=(elapsed/520)%1,h=(8+cycle*24)%24,hh=Math.floor(h),mm=Math.floor((h-hh)*60);
  $('clock').textContent='🕒 '+String(hh).padStart(2,'0')+':'+String(mm).padStart(2,'0');
- const angle=cycle*Math.PI*2-Math.PI/2,day=THREE.MathUtils.smoothstep(Math.sin(angle),-.18,.3),night=1-day;
+ const angle=(h-6)/12*Math.PI,day=THREE.MathUtils.smoothstep(Math.sin(angle),-.08,.45),night=1-day;
  sun.position.set(Math.cos(angle)*85,Math.max(8,Math.sin(angle)*100),32);sun.intensity=.35+day*2.8;hemi.intensity=.3+day*.75;
  lamps.forEach(l=>l.intensity=night*2.3);const sky=new THREE.Color(0x8dbbd3).lerp(new THREE.Color(0xe7a17d),Math.max(0,1-Math.abs(Math.sin(angle))*4)*.6).lerp(new THREE.Color(0x081526),night*.94);
  if(scene.background&&scene.background.isColor)scene.background.copy(sky);scene.fog.color.copy(sky);
@@ -493,7 +493,7 @@ function update(dt){
   const cp=playerCar.root.position,yaw=playerCar.root.rotation.y;
   const offset=new THREE.Vector3(0,4.1,8.5).applyAxisAngle(new THREE.Vector3(0,1,0),yaw);
   if(carViewMode===0){cockpit.visible=true;camera.position.lerp(new THREE.Vector3(cp.x,cp.y+1.48,cp.z),.35);camera.lookAt(cp.x+forward.x*30,cp.y+1.4,cp.z+forward.z*30);}else{cockpit.visible=false;camera.position.lerp(new THREE.Vector3(cp.x+offset.x,cp.y+4.1,cp.z+offset.z),.16);camera.lookAt(cp.x,cp.y+1.15,cp.z);}
- }else if(viewMode===1&&!metroRiding){const p=playerAvatar.position;const offset=new THREE.Vector3(0,3.2,7).applyAxisAngle(new THREE.Vector3(0,1,0),playerAvatar.rotation.y);camera.position.lerp(new THREE.Vector3(p.x+offset.x,metroGround(p.x,p.z)+3.1,p.z+offset.z),.12);camera.lookAt(p.x,metroGround(p.x,p.z)+1.05,p.z);}
+ }else if(viewMode===1&&!metroRiding){const p=playerAvatar.position;const forward=new THREE.Vector3(0,0,-1).applyAxisAngle(new THREE.Vector3(0,1,0),playerAvatar.rotation.y);const offset=new THREE.Vector3(0,5.4,12).applyAxisAngle(new THREE.Vector3(0,1,0),playerAvatar.rotation.y);camera.position.lerp(new THREE.Vector3(p.x+offset.x,metroGround(p.x,p.z)+5.4,p.z+offset.z),.22);camera.lookAt(p.x+forward.x*14,metroGround(p.x,p.z)+1.4,p.z+forward.z*14);}
  else if(viewMode===2)orbit.update();
  if(!driving){
   const p=getWalkPosition();let nearCar=carSummoned&&playerCar? p.distanceTo(playerCar.root.position):Infinity;
@@ -690,7 +690,7 @@ interact=function(){if(tryApartmentInteract())return;originalInteract()};
 $('hint').textContent='바로 플레이 가능 · WASD/방향키 이동 · SPACE 점프 · E 상호작용 · V 차량 소환 · Y 시점 변경';
 /* ===== END EXPANSION PACK ===== */
 
-function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.04);update(dt);composer.render()}
+let updateErrorShown=false;function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.04);try{update(dt)}catch(error){if(!updateErrorShown){updateErrorShown=true;console.error('Seoul Eco City update error:',error);toast('게임 업데이트 오류가 발생했습니다. 화면 렌더링은 계속 시도합니다.')}}try{renderer.render(scene,camera)}catch(error){if(!updateErrorShown){updateErrorShown=true;console.error('Seoul Eco City render error:',error);toast('3D 렌더링 오류가 발생했습니다. 브라우저 콘솔을 확인해 주세요.')}}}
 renderer.domElement.addEventListener('click',()=>{if(viewMode===0&&!controls.isLocked)controls.lock()});
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);composer.setSize(innerWidth,innerHeight)});
 animate();
