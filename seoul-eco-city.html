@@ -25,8 +25,55 @@
 <div id="mission"><b style="color:#a5ffbd">서울 에코시티 (Seoul Eco City) · SDGs 11·13·15</b><br>광화문·남산골 한옥마을과 지하차도·지하철을 둘러보고 도시를 깨끗하게 만들어 보세요.<div id="barbg"><div id="bar"></div></div><div id="tasks">쓰레기 수거 0/10 · 나무 심기 0/6</div></div>
 <div id="cross"></div><div id="hint">WASD/방향키 이동 · SPACE 점프 · E 상호작용 · V 차량 소환</div><div id="toast"></div>
 </div>
+<script>
+(function(){
+  let done=false, started=false;
+  const startFallback=()=>{
+    if(done||started)return;
+    started=true; window.__ecoFallbackStarted=true;
+    const canvas=document.createElement('canvas');
+    canvas.id='ecoFallbackCanvas';
+    canvas.style.cssText='position:fixed;inset:0;width:100%;height:100%;z-index:0;background:#9bb8c7';
+    document.body.insertBefore(canvas,document.body.firstChild);
+    const ctx=canvas.getContext('2d');
+    const state={x:0,z:0,keys:{},last:0};
+    const resize=()=>{canvas.width=Math.max(1,innerWidth*devicePixelRatio);canvas.height=Math.max(1,innerHeight*devicePixelRatio);ctx.setTransform(devicePixelRatio,0,0,devicePixelRatio,0,0)};
+    resize();addEventListener('resize',resize);
+    addEventListener('keydown',e=>{state.keys[e.key.toLowerCase()]=true});
+    addEventListener('keyup',e=>{state.keys[e.key.toLowerCase()]=false});
+    const hud=document.getElementById('hint');
+    if(hud)hud.textContent='대체 실행 모드 · WASD/방향키로 이동 · 3D 리소스 연결이 복구되면 새로고침하세요';
+    const draw=(time)=>{
+      if(done)return;
+      const dt=Math.min(.04,(time-state.last)/1000||.016);state.last=time;
+      if(state.keys.w||state.keys.arrowup)state.z+=dt*18;
+      if(state.keys.s||state.keys.arrowdown)state.z-=dt*18;
+      if(state.keys.a||state.keys.arrowleft)state.x-=dt*18;
+      if(state.keys.d||state.keys.arrowright)state.x+=dt*18;
+      const w=innerWidth,h=innerHeight;
+      ctx.clearRect(0,0,w,h);
+      const sky=ctx.createLinearGradient(0,0,0,h);sky.addColorStop(0,'#8fb5ca');sky.addColorStop(.62,'#d3d8d0');sky.addColorStop(1,'#3d5149');ctx.fillStyle=sky;ctx.fillRect(0,0,w,h);
+      ctx.fillStyle='#52665a';ctx.fillRect(0,h*.56,w,h*.44);
+      ctx.fillStyle='#30383b';ctx.beginPath();ctx.moveTo(w*.42,h*.48);ctx.lineTo(w*.58,h*.48);ctx.lineTo(w*.95,h);ctx.lineTo(w*.05,h);ctx.closePath();ctx.fill();
+      ctx.strokeStyle='#f1e7c5';ctx.lineWidth=3;ctx.setLineDash([22,20]);ctx.beginPath();ctx.moveTo(w*.5,h*.5);ctx.lineTo(w*.5,h);ctx.stroke();ctx.setLineDash([]);
+      for(let i=0;i<12;i++){const y=h*.52+i*i*h*.003;const scale=.18+i*.09;const x1=w*.5-(w*.12+i*w*.045),x2=w*.5+(w*.12+i*w*.045);ctx.fillStyle=i%2?'#8b9696':'#697d80';ctx.fillRect(x1,y-70*scale,65*scale,70*scale);ctx.fillRect(x2,y-70*scale,65*scale,70*scale);ctx.fillStyle='#b6c6c6';ctx.fillRect(x1+9*scale,y-58*scale,12*scale,13*scale);ctx.fillRect(x2+9*scale,y-58*scale,12*scale,13*scale)}
+      ctx.fillStyle='#202a2c';ctx.fillRect(w*.5-12,h*.73,24,48);ctx.fillStyle='#d3a27d';ctx.beginPath();ctx.arc(w*.5,h*.71,10,0,Math.PI*2);ctx.fill();
+      ctx.fillStyle='#fff';ctx.font='bold 14px Arial';ctx.fillText('서울 에코시티 · 안전 대체 실행 화면',18,h-24);
+      ctx.fillStyle='#fff';ctx.fillText('위치: '+Math.round(state.x)+'m, '+Math.round(state.z)+'m',18,h-46);
+      requestAnimationFrame(draw);
+    };
+    requestAnimationFrame(draw);
+  };
+  window.__ecoFallbackStart=startFallback;
+  window.__ecoBootWatchdog=setTimeout(()=>{if(!window.__ecoGameReady)startFallback()},3000);
+  addEventListener('error',()=>{if(!window.__ecoGameReady)startFallback()});
+  addEventListener('unhandledrejection',()=>{if(!window.__ecoGameReady)startFallback()});
+})();
+</script>
 <script type="module">
 import * as THREE from 'three';
+if(!window.__ecoFallbackStarted){
+
 import {PointerLockControls} from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/controls/PointerLockControls.js';
 import {OrbitControls} from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/controls/OrbitControls.js';
 import {RoomEnvironment} from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/environments/RoomEnvironment.js';
@@ -645,7 +692,8 @@ ub(.3,3,14,wallMat,-9,1.5,0);ub(.3,3,5.5,wallMat,9,1.5,-4.25);ub(.3,3,5.5,wallMa
 const frontLeft=ub(7,3,.3,wallMat,-5.5,1.5,7),frontRight=ub(7,3,.3,wallMat,5.5,1.5,7);
 const doorPivot=new THREE.Group();doorPivot.position.set(-2,0,7);unit.add(doorPivot);const door=new THREE.Mesh(new THREE.BoxGeometry(3,2.8,.16,8,1,1),woodMat);door.position.set(1.5,1.4,0);doorPivot.add(door);door.userData.doorPivot=doorPivot;
 const interiorLabels=[];
-const furnitureStreamGroup=new THREE.Group();furnitureStreamGroup.name='ApartmentFurnitureStream';unit.add(furnitureStreamGroup);\nfunction furniture(w,h,d,mat,x,y,z){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;furnitureStreamGroup.add(m);return m}
+const furnitureStreamGroup=new THREE.Group();furnitureStreamGroup.name='ApartmentFurnitureStream';unit.add(furnitureStreamGroup);
+function furniture(w,h,d,mat,x,y,z){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;furnitureStreamGroup.add(m);return m}
 // Living room: sofa, TV and cabinet.
 furniture(3.4,.8,1.1,fabricMat,-4,.55,-3);furniture(2.5,1.3,.16,new THREE.MeshStandardMaterial({color:0x15191d}),-4,1.3,-6.2);furniture(3,.55,.55,woodMat,-4,.3,-5.6);
 // Kitchen: counter, sink, stove, refrigerator and dining table.
@@ -690,5 +738,7 @@ function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDel
 renderer.domElement.addEventListener('click',()=>{if(viewMode===0&&!controls.isLocked)controls.lock()});
 addEventListener('resize',()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight);composer.setSize(innerWidth,innerHeight)});
 animate();
+window.__ecoGameReady=true;clearTimeout(window.__ecoBootWatchdog);
+}
 </script>
 </body></html>
