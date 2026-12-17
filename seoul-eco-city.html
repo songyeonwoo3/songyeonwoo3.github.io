@@ -4,7 +4,7 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>서울 에코시티 (Seoul Eco City)</title>
 <style>
-*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#111923;font-family:Arial,"Malgun Gothic",sans-serif}canvas{display:block}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#111923;font-family:Arial,"Malgun Gothic",sans-serif}canvas{display:block}body>canvas{position:fixed;inset:0;width:100%;height:100%;z-index:0}#hud{z-index:10}
 #hud{position:fixed;inset:0;color:white;pointer-events:none;text-shadow:0 2px 5px #000}
 #sound{position:absolute;top:12px;left:12px;pointer-events:auto;border:1px solid #ffffff55;border-radius:12px;background:#101b27dd;color:#fff;padding:10px 14px;font-weight:bold}
 #stats{position:absolute;right:12px;top:12px;display:flex;gap:7px;flex-wrap:wrap;justify-content:flex-end}
@@ -21,13 +21,12 @@
 <body>
 <div id="hud">
 <button id="sound">🔇 소리 켜기</button><button id="viewToggle" style="position:absolute;top:12px;left:130px;pointer-events:auto;border:1px solid #ffffff55;border-radius:12px;background:#101b27dd;color:#fff;padding:10px 14px;font-weight:bold">시점: 3인칭</button>
-<div id="stats"><div class="pill" id="clock">08:00</div><div class="pill" id="traffic">차량 로딩 중</div><div class="pill" id="trashHud">🗑️ 0/10</div><div class="pill" id="treeHud">🌳 0/6</div><div class="pill" id="score">🌱 0%</div></div>
+<div id="stats"><div class="pill" id="clock">08:00</div><div class="pill" id="traffic">차량 준비 중</div><div class="pill" id="trashHud">🗑️ 0/10</div><div class="pill" id="treeHud">🌳 0/6</div><div class="pill" id="score">🌱 0%</div></div>
 <div id="mission"><b style="color:#a5ffbd">서울 에코시티 (Seoul Eco City) · SDGs 11·13·15</b><br>광화문·남산골 한옥마을과 지하차도·지하철을 둘러보고 도시를 깨끗하게 만들어 보세요.<div id="barbg"><div id="bar"></div></div><div id="tasks">쓰레기 수거 0/10 · 나무 심기 0/6</div></div>
 <div id="cross"></div><div id="hint">WASD/방향키 이동 · SPACE 점프 · E 상호작용 · V 차량 소환</div><div id="toast"></div>
 </div>
 <script type="module">
 import * as THREE from 'three';
-import {GLTFLoader} from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/loaders/GLTFLoader.js';
 import {PointerLockControls} from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/controls/PointerLockControls.js';
 import {OrbitControls} from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/controls/OrbitControls.js';
 import {RoomEnvironment} from 'https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/environments/RoomEnvironment.js';
@@ -41,9 +40,9 @@ function toast(msg){const el=$('toast');el.textContent=msg;el.style.opacity=1;cl
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x9bb8c7);scene.fog=new THREE.FogExp2(0x9bb8c7,.00062);
 const camera=new THREE.PerspectiveCamera(72,innerWidth/innerHeight,.1,5200);camera.position.set(30,3.2,-613);
 const renderer=new THREE.WebGLRenderer({antialias:true,powerPreference:'high-performance'});
-renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+renderer.setSize(innerWidth,innerHeight);renderer.setClearColor(0x9bb8c7,1);renderer.setPixelRatio(Math.min(devicePixelRatio,1.5));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.05;
-renderer.physicallyCorrectLights=true;document.body.appendChild(renderer.domElement);
+renderer.physicallyCorrectLights=true;renderer.domElement.id='seoulEcoCityCanvas';document.body.appendChild(renderer.domElement);
 const composer=new EffectComposer(renderer);composer.addPass(new RenderPass(scene,camera));composer.addPass(new UnrealBloomPass(new THREE.Vector2(innerWidth,innerHeight),.22,.48,.86));composer.addPass(new OutputPass());
 const pmrem=new THREE.PMREMGenerator(renderer);const room=new RoomEnvironment();scene.environment=pmrem.fromScene(room,.04).texture;room.dispose();
 // RoomEnvironment를 동기 생성해 외부 HDR 파일 대기를 제거합니다.
@@ -260,49 +259,50 @@ function makePedestrian(index){
 }
 for(let i=0;i<20;i++)makePedestrian(i);
 
-const FERRARI_URL='https://threejs.org/examples/models/gltf/ferrari.glb';
-function paintCar(model,color){
-  model.traverse(o=>{if(!o.isMesh)return;const name=(o.name+' '+(o.material?.name||'')).toLowerCase();
-    if(/body|paint|car.?body|shell/.test(name)){const apply=m=>{const n=m.clone();if(n.color)n.color.setHex(color);if('clearcoat'in n)n.clearcoat=1;return n};o.material=Array.isArray(o.material)?o.material.map(apply):apply(o.material)}
-    o.castShadow=true;o.receiveShadow=true;
-  });
-}
-function createTraffic(gltf){
+function createTraffic(){
   const colors=[0xd71920,0x17191d,0xf2f2ef,0x9ba3ad,0x164b9a,0x7b1820,0x34734d,0xe1a52a];
   const lanes=[-14.3,-10.2,-6.1,-2.0,2.0,6.1,10.2,14.3];
   lanes.forEach((lane,i)=>{
-    const model=gltf.scene.clone(true),bounds=new THREE.Box3().setFromObject(model),size=bounds.getSize(new THREE.Vector3());
-    model.scale.multiplyScalar(1.3/Math.max(size.y,.001));
-    const fit=new THREE.Box3().setFromObject(model);model.position.y-=fit.min.y;
-    model.position.x-=(fit.min.x+fit.max.x)/2;model.position.z-=(fit.min.z+fit.max.z)/2;
-    paintCar(model,colors[i%colors.length]);
-    const root=new THREE.Group();root.add(model);
-    const dir=i<4?1:-1;root.position.set(lane,0,-1080+(i%4)*520);root.rotation.y=dir>0?Math.PI:0;scene.add(root);
-    const wheels=[];root.traverse(o=>{if(o.isMesh&&/wheel|tire|tyre|rim/i.test(o.name))wheels.push(o)});
+    const root=new THREE.Group();
+    const paint=new THREE.MeshPhysicalMaterial({color:colors[i],metalness:.28,roughness:.34,clearcoat:.65});
+    const glass=new THREE.MeshPhysicalMaterial({color:0x1b303d,metalness:.18,roughness:.2,transparent:true,opacity:.94});
+    const rubber=new THREE.MeshStandardMaterial({color:0x17191b,roughness:.92});
+    const rim=new THREE.MeshStandardMaterial({color:0xb8c2c6,metalness:.72,roughness:.28});
+    const body=new THREE.Mesh(new THREE.BoxGeometry(1.9,.62,4.35),paint);
+    body.position.y=.72;body.castShadow=true;body.receiveShadow=true;root.add(body);
+    const cabin=new THREE.Mesh(new THREE.BoxGeometry(1.58,.78,2.25),glass);
+    cabin.position.set(0,1.36,-.12);cabin.castShadow=true;root.add(cabin);
+    const hood=new THREE.Mesh(new THREE.BoxGeometry(1.82,.18,1.05),paint);
+    hood.position.set(0,1.02,-1.48);root.add(hood);
+    const trunk=new THREE.Mesh(new THREE.BoxGeometry(1.82,.18,.82),paint);
+    trunk.position.set(0,1.02,1.63);root.add(trunk);
+    const wheels=[];
+    for(const z of [-1.38,1.38])for(const x of [-.98,.98]){
+      const wheel=new THREE.Mesh(new THREE.CylinderGeometry(.34,.34,.2,16),rubber);
+      wheel.rotation.z=Math.PI/2;wheel.position.set(x,.39,z);wheel.castShadow=true;root.add(wheel);wheels.push(wheel);
+      const hub=new THREE.Mesh(new THREE.CylinderGeometry(.16,.16,.205,12),rim);
+      hub.rotation.z=Math.PI/2;hub.position.copy(wheel.position);root.add(hub);
+    }
+    const headlightMat=new THREE.MeshStandardMaterial({color:0xfff0c9,emissive:0xffd98a,emissiveIntensity:.55});
+    const tailMat=new THREE.MeshStandardMaterial({color:0xb51e24,emissive:0x65080d,emissiveIntensity:.45});
+    for(const x of [-.62,.62]){
+      const head=new THREE.Mesh(new THREE.BoxGeometry(.38,.13,.06),headlightMat);head.position.set(x,.82,-2.19);root.add(head);
+      const tail=new THREE.Mesh(new THREE.BoxGeometry(.38,.13,.06),tailMat);tail.position.set(x,.82,2.19);root.add(tail);
+    }
+    const dir=i<4?1:-1;
+    root.position.set(lane,0,-1080+(i%4)*520);root.rotation.y=dir>0?Math.PI:0;scene.add(root);
     vehicles.push({root,dir,lane,speed:8.5+(i%3),base:8.5+(i%3),wheels,underpass:i===1||i===2});
   });
   setupPlayerCar();
-  $('traffic').textContent='🚘 차량 '+vehicles.length+'대 · 8차선';
+  $('traffic').textContent='🚘 차량 준비 완료 · '+vehicles.length+'대 운행 중';
 }
 function setupPlayerCar(){
   if(playerCar||!vehicles.length)return;
   const roadIndex=vehicles.findIndex(v=>Math.abs(v.lane)<20);
   const v=vehicles.splice(roadIndex>=0?roadIndex:0,1)[0];
   playerCar=v;carSpeed=0;playerCar.root.visible=false;
-  playerCar.root.position.set(0,0,0);
 }
-// Load the intended detailed 3D traffic asset directly; never substitute simplified dummy cars.
-const trafficLoader=new GLTFLoader();
-trafficLoader.load(
-  FERRARI_URL,
-  gltf=>createTraffic(gltf),
-  undefined,
-  error=>{
-    console.error('Seoul Eco City traffic model failed to load:',error);
-    $('traffic').textContent='차량 모델 로딩 오류';
-    toast('차량 3D 모델을 불러오지 못했습니다. 네트워크 연결을 확인해 주세요.');
-  }
-);
+createTraffic();
 
 // Car underpass: east-west X axis at Y=-6m; metro remains north-south at Y=-14m.
 const tunnelRoadMat=new THREE.MeshStandardMaterial({color:0x292e32,roughness:.92});
@@ -641,24 +641,24 @@ for(let k=0;k<3;k++){
  for(let floor=0;floor<14;floor++)for(let side=-1;side<=1;side+=2){box(4,2.1,.12,windowMat,aptX+k*30+side*7,floor*4+3,aptZ-10.08)}
 }
 const unit=new THREE.Group();unit.position.set(aptX,0,aptZ+22);scene.add(unit);
-const wallMat=new THREE.MeshStandardMaterial({color:0xe2ded4,roughness:.95}),floorMat=new THREE.MeshStandardMaterial({color:0x9a8067,roughness:.8}),woodMat=new THREE.MeshStandardMaterial({color:0x75533d,roughness:.85}),fabricMat=new THREE.MeshStandardMaterial({color:0x6e8791,roughness:1});
+const wallMat=new THREE.MeshStandardMaterial({color:0xe2ded4,roughness:.95}),floorMat=new THREE.MeshStandardMaterial({color:0x9a8067,roughness:.8}),aptWoodMat=new THREE.MeshStandardMaterial({color:0x75533d,roughness:.85}),fabricMat=new THREE.MeshStandardMaterial({color:0x6e8791,roughness:1});
 function ub(w,h,d,mat,x,y,z){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);m.position.set(x,y,z);unit.add(m);return m}
 ub(18,.25,14,floorMat,0,0,0);ub(18,.3,14,wallMat,0,3.5,-7);ub(18,.3,14,wallMat,0,3.5,7);
 ub(.3,3,14,wallMat,-9,1.5,0);ub(.3,3,5.5,wallMat,9,1.5,-4.25);ub(.3,3,5.5,wallMat,9,1.5,4.25);
 const frontLeft=ub(7,3,.3,wallMat,-5.5,1.5,7),frontRight=ub(7,3,.3,wallMat,5.5,1.5,7);
-const doorPivot=new THREE.Group();doorPivot.position.set(-2,0,7);unit.add(doorPivot);const door=new THREE.Mesh(new THREE.BoxGeometry(3,2.8,.16,8,1,1),woodMat);door.position.set(1.5,1.4,0);doorPivot.add(door);door.userData.doorPivot=doorPivot;
+const doorPivot=new THREE.Group();doorPivot.position.set(-2,0,7);unit.add(doorPivot);const door=new THREE.Mesh(new THREE.BoxGeometry(3,2.8,.16,8,1,1),aptWoodMat);door.position.set(1.5,1.4,0);doorPivot.add(door);door.userData.doorPivot=doorPivot;
 const interiorLabels=[];
 const furnitureStreamGroup=new THREE.Group();furnitureStreamGroup.name='ApartmentFurnitureStream';unit.add(furnitureStreamGroup);
 function furniture(w,h,d,mat,x,y,z){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;furnitureStreamGroup.add(m);return m}
 // Living room: sofa, TV and cabinet.
-furniture(3.4,.8,1.1,fabricMat,-4,.55,-3);furniture(2.5,1.3,.16,new THREE.MeshStandardMaterial({color:0x15191d}),-4,1.3,-6.2);furniture(3,.55,.55,woodMat,-4,.3,-5.6);
+furniture(3.4,.8,1.1,fabricMat,-4,.55,-3);furniture(2.5,1.3,.16,new THREE.MeshStandardMaterial({color:0x15191d}),-4,1.3,-6.2);furniture(3,.55,.55,aptWoodMat,-4,.3,-5.6);
 // Kitchen: counter, sink, stove, refrigerator and dining table.
-furniture(4,.95,.75,wallMat,5,.5,-4);furniture(.9,1.9,.9,new THREE.MeshStandardMaterial({color:0xbac6ca}),8,1,-5.7);furniture(1.8,.8,1.2,woodMat,5,.4,-1.5);
+furniture(4,.95,.75,wallMat,5,.5,-4);furniture(.9,1.9,.9,new THREE.MeshStandardMaterial({color:0xbac6ca}),8,1,-5.7);furniture(1.8,.8,1.2,aptWoodMat,5,.4,-1.5);
 furniture(1.1,.95,.65,new THREE.MeshStandardMaterial({color:0x9aa6a9}),5,.55,-4.1);
 // Bathroom and three bedrooms separated by partition walls.
 ub(.18,3,5,wallMat,-1,1.5,4.3);ub(5,3,.18,wallMat,-6.5,1.5,1.7);
 ub(.18,3,5,wallMat,3,1.5,4.3);ub(5,3,.18,wallMat,5.5,1.5,1.8);
-for(const [x,z] of [[-5,3.6],[5,3.6],[-5,-.2]]){furniture(2,.35,3.1,fabricMat,x,.55,z);furniture(.8,1.1,.7,woodMat,x+2, .55,z-1);furniture(1.2,.8,.5,woodMat,x-2,.4,z+1)}
+for(const [x,z] of [[-5,3.6],[5,3.6],[-5,-.2]]){furniture(2,.35,3.1,fabricMat,x,.55,z);furniture(.8,1.1,.7,aptWoodMat,x+2, .55,z-1);furniture(1.2,.8,.5,aptWoodMat,x-2,.4,z+1)}
 // Bathroom fixtures: toilet, basin and shower cubicle.
 furniture(.8,.55,.9,new THREE.MeshStandardMaterial({color:0xf3f3ef}),-7,.3,4.8);furniture(.8,.85,.55,new THREE.MeshStandardMaterial({color:0xf3f3ef}),-7,.5,2.7);furniture(1.4,2,1.4,glass,-3,1,5.2);
 // Interior wall collision volumes; doorway is left open while door rotates.
