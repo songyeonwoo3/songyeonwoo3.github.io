@@ -60,8 +60,6 @@ for(let x=-1100;x<=1100;x+=180)for(let z=-1100;z<=1100;z+=180)if(!roadAt(x,z)&&M
 for(let i=0;i<15;i++){let lane=i%2?1:-1,x=(i%2?7:-7),z=rand(-1100,1100);cars.push({x,z,base:rand(7,14),lane,color:['#e7e9e9','#283d4c','#d8b52c','#327e72','#aeb9c1'][i%5],angle:lane>0?0:Math.PI})}
 for(let i=0;i<32;i++)people.push({x:rand(-55,55),z:rand(-500,500),phase:rand(0,7),speed:rand(.5,1.2),color:['#283f57','#70513d','#496c58','#d5d6d1','#9b6b37'][i%5]});
 for(let i=0;i<10;i++)trash.push({x:rand(-65,65),z:rand(-180,180),taken:false});
-function landmark(x,z,label,type){world.push({kind:'landmark',x,z,label,type})}
-landmark(0,-1030,'광화문','gate');landmark(850,820,'남산골 한옥마을','hanok');landmark(0,-650,'서울역','station');landmark(0,650,'홍대입구역','station');
 for(let i=0;i<8;i++)addBuilding(250+(i%3)*30,250+Math.floor(i/3)*26,24,20,58,3,i===0?'101동':'');
 addBuilding(0,112,34,24,19,3,'친환경 마트');[['일방통행 →',-58,-95],['고속도로',58,-145],['제한속도 60',-58,155],['진입 방향 ↑',58,205]].forEach(([n,x,z])=>addSign(x,z,n));
 const catalog=[['중형 세단','#d9dde1',4.6,1.9],['대형 SUV','#263d4b',4.8,2.05],['경차','#e9bd36',3.35,1.65],['서울 택시','#f4d43b',4.5,1.9],['시내버스','#287f73',10.2,2.45],['소형 트럭','#9ba6ad',5.5,2.05],['한국형 청소차','#e3e8df',7.2,2.35]];
