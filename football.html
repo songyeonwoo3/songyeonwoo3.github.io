@@ -11,7 +11,7 @@
 <body>
 <div id="game"></div>
 <div id="hud"><span class="team arg">ARG</span><span id="score">0 : 0</span><span class="team fra">FRA</span><span id="clock">90:00</span></div>
-<div id="help">이동: <b>WASD / 방향키</b><br>슛: <b>스페이스바 길게 누르고 떼기</b><br>공을 향해 달려가면 자동으로 드리블합니다.</div>
+<div id="help">이동: <b>W / A / S</b> · 오른쪽 이동: <b>D 길게 누르기</b><br>슛: <b>D 짧게 누르기</b><br>공을 향해 달려가면 자동으로 드리블합니다.</div>
 <div id="powerWrap"><div id="powerLabel"><span>SHOT POWER</span><span id="powerNum">0%</span></div><div id="powerOuter"><div id="power"></div></div></div>
 <div id="message">GOAL!</div>
 <div id="overlay" class="show"><div id="panel"><h1>⚽ REAL FOOTBALL 3D</h1><p><b style="color:#8bdcff">ARGENTINA</b> vs <b style="color:#8bb4ff">FRANCE</b><br>직접 선수를 움직이고 슛 게이지를 채워 골을 넣어 보세요!</p><button id="start">경기 시작</button></div></div>
@@ -24,12 +24,12 @@ const root=document.getElementById('game'),scoreEl=document.getElementById('scor
 if(!window.THREE){document.getElementById('panel').innerHTML='<h1>3D 엔진을 불러오지 못했어요.</h1><p>인터넷 연결을 확인한 뒤 새로고침해 주세요.</p>';return}
 const scene=new THREE.Scene();scene.background=new THREE.Color(0x8db9d5);scene.fog=new THREE.Fog(0x8db9d5,65,155);
 const camera=new THREE.PerspectiveCamera(52,innerWidth/innerHeight,.1,250);
-const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,1.8));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.15;root.appendChild(renderer.domElement);
-scene.add(new THREE.HemisphereLight(0xd9edff,0x31513b,2.0));
-const sun=new THREE.DirectionalLight(0xfff1d8,2.8);sun.position.set(-28,42,25);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);sun.shadow.camera.left=-48;sun.shadow.camera.right=48;sun.shadow.camera.top=42;sun.shadow.camera.bottom=-42;sun.shadow.bias=-.0003;scene.add(sun);
+const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2.25));renderer.setSize(innerWidth,innerHeight);renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;renderer.shadowMap.autoUpdate=true;renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.08;renderer.info.autoReset=true;root.appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0xd9edff,0x31513b,2.15));const ambientFill=new THREE.DirectionalLight(0xc6ddff,.72);ambientFill.position.set(22,18,-26);scene.add(ambientFill);
+const sun=new THREE.DirectionalLight(0xfff1d8,2.8);sun.position.set(-28,42,25);sun.castShadow=true;sun.shadow.mapSize.set(3072,3072);sun.shadow.camera.left=-48;sun.shadow.camera.right=48;sun.shadow.camera.top=42;sun.shadow.camera.bottom=-42;sun.shadow.bias=-.0003;scene.add(sun);
 function mat(color,rough=.8,metal=0){return new THREE.MeshStandardMaterial({color,roughness:rough,metalness:metal})}
-const grass=mat(0x247c43),lineMat=mat(0xffffff),dark=mat(0x152435),netMat=new THREE.MeshStandardMaterial({color:0xeaf5ff,wireframe:true,transparent:true,opacity:.48});
-const floor=new THREE.Mesh(new THREE.PlaneGeometry(112,76),grass);floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;floor.position.y=-.12;scene.add(floor);
+const grassCanvas=document.createElement('canvas');grassCanvas.width=grassCanvas.height=1024;const gx=grassCanvas.getContext('2d');gx.fillStyle='#247c43';gx.fillRect(0,0,1024,1024);let seed=731;for(let i=0;i<26000;i++){seed=(seed*1664525+1013904223)>>>0;const x=seed%1024;seed=(seed*1664525+1013904223)>>>0;const y=seed%1024;const v=seed%48;gx.fillStyle=v%2?'rgba(160,210,115,.12)':'rgba(5,48,24,.13)';gx.fillRect(x,y,1+(v%3),2+(v%5))}const grassTexture=new THREE.CanvasTexture(grassCanvas);grassTexture.wrapS=grassTexture.wrapT=THREE.RepeatWrapping;grassTexture.repeat.set(7,5);grassTexture.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());grassTexture.colorSpace=THREE.SRGBColorSpace;const grass=new THREE.MeshStandardMaterial({color:0xffffff,map:grassTexture,roughness:.94});const lineMat=mat(0xffffff),dark=mat(0x152435),netMat=new THREE.MeshStandardMaterial({color:0xeaf5ff,wireframe:true,transparent:true,opacity:.48});
+const floor=new THREE.Mesh(new THREE.PlaneGeometry(112,76,1,1),grass);floor.rotation.x=-Math.PI/2;floor.receiveShadow=true;floor.position.y=-.12;scene.add(floor);
 for(let i=0;i<14;i++){const stripe=new THREE.Mesh(new THREE.PlaneGeometry(8,68),new THREE.MeshBasicMaterial({color:i%2?0x2b8749:0x247c43,transparent:true,opacity:.23}));stripe.rotation.x=-Math.PI/2;stripe.position.set(-52+i*8,.002,0);scene.add(stripe)}
 function box(w,h,d,material,x,y,z){const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;scene.add(m);return m}
 function line(w,h,d,x,y,z){return box(w,h,d,lineMat,x,y,z)}
@@ -83,11 +83,11 @@ if(ball.pos.x<0&&ball.owner===null&&ball.pos.length()<1.7){ball.owner=player;bal
 ball.mesh.position.copy(ball.pos);ball.shadow.position.set(ball.pos.x,.02,ball.pos.z);ball.shadow.scale.setScalar(1+Math.max(0,ball.pos.y-.48)*.15);
 const target=player.group.position.clone().lerp(ball.pos,.32);camera.position.lerp(new THREE.Vector3(target.x-11,10.5,target.z+15),Math.min(1,dt*2.2));camera.lookAt(target.x+3,1.1,target.z);
 }
-const keys={shift:false};window.addEventListener('keydown',e=>{if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' '].includes(e.key))e.preventDefault();if(e.key==='Shift')keys.shift=true;if(e.code==='Space'&&!e.repeat&&running){charging=true;charge=0}});
-window.addEventListener('keyup',e=>{if(e.key==='Shift')keys.shift=false;if(e.code==='Space'&&charging){shoot();charging=false}});
+const keys={shift:false};let dPressedAt=0,dHoldTimer=null,dLong=false;window.addEventListener('keydown',e=>{if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight',' ','d','D'].includes(e.key))e.preventDefault();if(e.key==='Shift')keys.shift=true;if(e.code==='Space'&&!e.repeat&&running){charging=true;charge=0}if((e.key==='d'||e.key==='D')&&!e.repeat&&running){dPressedAt=performance.now();dLong=false;clearTimeout(dHoldTimer);dHoldTimer=setTimeout(()=>{dLong=true;keys.d=true},170)}});
+window.addEventListener('keyup',e=>{if(e.key==='Shift')keys.shift=false;if(e.key==='d'||e.key==='D'){clearTimeout(dHoldTimer);keys.d=false;if(running&&!dLong&&performance.now()-dPressedAt<170){charge=0;shoot()}dLong=false}if(e.code==='Space'&&charging){shoot();charging=false}});
 function shoot(){if(!running)return;if(ball.owner!==player){if(ball.pos.distanceTo(player.group.position)<2.2)ball.owner=player;else return}const forward=new THREE.Vector3(1,0,0);const aim=new THREE.Vector3(48,1.1,0).sub(ball.pos);aim.y=0;aim.normalize();aim.lerp(forward,.18).normalize();const power=6+charge*15;ball.owner=null;ball.vel.copy(aim.multiplyScalar(power));ball.vel.y=2+charge*3;ball.spin=0;player.group.rotation.y=Math.PI/2}
 function updateInput(){move.x=(keys.d||keys.ArrowRight?1:0)-(keys.a||keys.ArrowLeft?1:0);move.z=(keys.s||keys.ArrowDown?1:0)-(keys.w||keys.ArrowUp?1:0)}
-window.addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(k==='w'||k==='a'||k==='s'||k==='d'||k.startsWith('arrow'))keys[k]=true});window.addEventListener('keyup',e=>{const k=e.key.toLowerCase();keys[k]=false});
+window.addEventListener('keydown',e=>{const k=e.key.toLowerCase();if(k==='w'||k==='a'||k==='s'||k.startsWith('arrow'))keys[k]=true});window.addEventListener('keyup',e=>{const k=e.key.toLowerCase();if(k!=='d')keys[k]=false});
 document.querySelectorAll('[data-k]').forEach(b=>{const k=b.dataset.k;b.addEventListener('pointerdown',e=>{e.preventDefault();keys[k]=true});['pointerup','pointerleave','pointercancel'].forEach(ev=>b.addEventListener(ev,()=>keys[k]=false))});
 const shootBtn=document.getElementById('mobileShoot');shootBtn.addEventListener('pointerdown',e=>{e.preventDefault();if(running){charging=true;charge=0}});['pointerup','pointerleave','pointercancel'].forEach(ev=>shootBtn.addEventListener(ev,()=>{if(charging){shoot();charging=false}}));
 function restart(){scoreA=0;scoreF=0;elapsed=0;ended=false;resetPositions();updateHud();overlay.classList.remove('show');running=true}
